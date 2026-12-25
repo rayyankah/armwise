@@ -55,7 +55,7 @@ function answer(kind, suspects = []) {
 }
 function rest(lighter) {
   if (!lighter) { s = { ...s, rested: new Date(now()).toISOString(), last: null }; keep(); return draw() }
-  const r = afterBreak(s, all(), now()); change(r.state, `Done. ${you('Your', "Ruth's")} next workout is lighter.`, r.changes)
+  const r = afterBreak(s, all(), now()); r.state.fresh = []; change(r.state, `Done. ${you('Your', "Ruth's")} next workout is lighter.`, r.changes)
 }
 // Only for Ruth and for people who are trying the app: time passes, and the workouts are made up.
 function pass(n) {

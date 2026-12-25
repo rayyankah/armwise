@@ -42,23 +42,23 @@ export function decide(s, sessions, answer, suspects, now) {
     const p = n.plan[e.key], from = p.w, was = p.skip, since = own.filter(x => new Date(x.start) >= new Date(p.since) && x.ex[e.id]?.length)
     let why
     if (answer === 'worse') {
-      if (suspects.length && !suspects.includes(e.key)) why = p.skip ? 'Still skipped.' : 'Stays, because you did not pick it.'
+      if (suspects.length && !suspects.includes(e.key)) why = p.skip ? 'Still skipped.' : 'Stays, because it was not picked.'
       else if (p.skip) why = 'Still skipped.'
       else {
         const lower = p.calm !== null && p.calm < p.w ? p.calm : floorTo(p.w - step, step)
-        if (p.w <= 0) { p.skip = true; p.since = t; why = 'Skipped until your arm is calm again.' }
-        else { p.w = Math.min(lower, p.w - step); p.w = Math.max(0, p.w); p.since = t; why = 'Lighter, until your arm is calm again.' }
+        if (p.w <= 0) { p.skip = true; p.since = t; why = 'Skipped until the arm is calm again.' }
+        else { p.w = Math.min(lower, p.w - step); p.w = Math.max(0, p.w); p.since = t; why = 'Lighter until the arm is calm again.' }
         if (p.calm !== null) p.calm = Math.min(p.calm, p.w)
       }
     } else {
       const good = since.filter(x => clean(x, e.id, toKg(p.w, s.unit), sets)).length
-      if (p.skip) { p.skip = false; p.since = t; why = 'Back again, because your arm is calm.' }
+      if (p.skip) { p.skip = false; p.since = t; why = 'Back again, because the arm is calm.' }
       else {
         if (since.some(x => clean(x, e.id, toKg(p.w, s.unit), 1))) p.calm = Math.max(p.calm ?? 0, p.w)
-        if (wasOpen) why = 'Stays, because your arm has only just calmed down.'
+        if (wasOpen) why = 'Stays, because the arm has only just calmed down.'
         else if (good >= NEED && days(p.since, now) >= WEEK) { p.w += step; p.since = t; why = 'Up one step: two good sessions and a calm arm.' }
         else if (good >= NEED) why = 'Stays until this weight is a week old.'
-        else if (!since.length) why = 'Stays, because you have not trained with it yet.'
+        else if (!since.length) why = 'Stays, because there was no workout with it yet.'
         else why = good ? 'Stays. One more session with every set of ten.' : 'Stays until two sessions have every set of ten.'
       }
     }
