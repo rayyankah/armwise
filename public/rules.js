@@ -1,0 +1,110 @@
+// The whole decision, with no network and no page. Weights are in the person's own unit.
+// Sources: PAL trial protocol (PMC2730488) and its results in women with lymphedema (PMC5738921).
+export const DAY = 864e5
+export const EXERCISES = [
+  { key: 'row', name: 'Row', find: ['Dumbbell Row', 'Bent Over Row (Dumbbell)'] },
+  { key: 'press', name: 'Chest press', find: ['Bench Press (Dumbbell)', 'Chest Press (Dumbbell)'] },
+  { key: 'raise', name: 'Front raise', find: ['Front Raise (Dumbbell)'] },
+  { key: 'curl', name: 'Curl', find: ['Bicep Curl (Dumbbell)'] },
+  { key: 'push', name: 'Triceps extension', find: ['Triceps Extension (Dumbbell)', 'Triceps Pushdown'] },
+]
+export const UNITS = { lb: { kg: 0.45359237, step: 0.5, start: 1 }, kg: { kg: 1, step: 0.25, start: 0.25 } }
+export const toKg = (w, unit) => Math.round(w * UNITS[unit].kg * 1e4) / 1e4
+export const fromKg = (kg, unit) => kg / UNITS[unit].kg
+export const REPS = 10, NEED = 2, WEEK = 7, BREAK = 10
+export const days = (a, b) => (new Date(b) - new Date(a)) / DAY
+const floorTo = (w, step) => Math.max(0, Math.round(w / step) * step)
+
+// The trial built up to three sets over the first three to four weeks.
+export const setsFor = (s, now) => (days(s.started, now) < 21 ? 2 : 3)
+
+// A session counts when every working set had the planned weight and ten repetitions.
+export function clean(session, template, kg, sets) {
+  const work = (session.ex[template] || []).filter(x => x.type !== 'warmup')
+  return work.length >= sets && work.every(x => (x.kg || 0) >= kg - 0.02 && (x.reps || 0) >= REPS)
+}
+const trained = (s, x) => (x.ex && s.exercises.some(e => x.ex[e.id]?.length))
+export const mine = (s, sessions) => sessions.filter(x => trained(s, x) && new Date(x.start) >= new Date(s.started)).sort((a, b) => new Date(a.start) - new Date(b.start))
+export const lastSession = (s, sessions) => mine(s, sessions).at(-1) || null
+
+// Ten days without training means that a whole week of two sessions was missed.
+export function weeksOff(s, sessions, now) {
+  const last = lastSession(s, sessions), from = Math.max(new Date(last ? last.start : s.started), new Date(s.rested || 0)), gap = days(from, now)
+  return gap >= BREAK ? Math.floor((gap - 3) / WEEK) : 0
+}
+
+// answer: 'calm' or 'worse'. suspects: the exercises she blames. An empty list means she can't tell.
+export function decide(s, sessions, answer, suspects, now) {
+  const step = s.step, own = mine(s, sessions), n = structuredClone(s), changes = [], t = new Date(now).toISOString(), sets = setsFor(s, now)
+  const wasOpen = !!s.open
+  if (answer === 'worse') n.open = s.open || t; else n.open = null
+  for (const e of s.exercises) {
+    const p = n.plan[e.key], from = p.w, was = p.skip, since = own.filter(x => new Date(x.start) >= new Date(p.since) && x.ex[e.id]?.length)
+    let why
+    if (answer === 'worse') {
+      if (suspects.length && !suspects.includes(e.key)) why = p.skip ? 'Still skipped.' : 'Stays, because you did not pick it.'
+      else if (p.skip) why = 'Still skipped.'
+      else {
+        const lower = p.calm !== null && p.calm < p.w ? p.calm : floorTo(p.w - step, step)
+        if (p.w <= 0) { p.skip = true; p.since = t; why = 'Skipped until your arm is calm again.' }
+        else { p.w = Math.min(lower, p.w - step); p.w = Math.max(0, p.w); p.since = t; why = 'Lighter, until your arm is calm again.' }
+        if (p.calm !== null) p.calm = Math.min(p.calm, p.w)
+      }
+    } else {
+      const good = since.filter(x => clean(x, e.id, toKg(p.w, s.unit), sets)).length
+      if (p.skip) { p.skip = false; p.since = t; why = 'Back again, because your arm is calm.' }
+      else {
+        if (since.some(x => clean(x, e.id, toKg(p.w, s.unit), 1))) p.calm = Math.max(p.calm ?? 0, p.w)
+        if (wasOpen) why = 'Stays, because your arm has only just calmed down.'
+        else if (good >= NEED && days(p.since, now) >= WEEK) { p.w += step; p.since = t; why = 'Up one step: two good sessions and a calm arm.' }
+        else if (good >= NEED) why = 'Stays until this weight is a week old.'
+        else if (!since.length) why = 'Stays, because you have not trained with it yet.'
+        else why = good ? 'Stays. One more session with every set of ten.' : 'Stays until two sessions have every set of ten.'
+      }
+    }
+    changes.push({ key: e.key, name: e.name, from, to: p.w, skip: p.skip, wasSkip: was, why })
+  }
+  n.checks = [...s.checks, { at: t, answer, suspects, session: own.at(-1)?.id || null }]
+  n.log = [...s.log, { at: t, plan: Object.fromEntries(s.exercises.map(e => [e.key, n.plan[e.key].skip ? null : n.plan[e.key].w])) }]
+  return { state: n, changes, therapist: answer === 'worse' && wasOpen && days(s.open, now) >= WEEK }
+}
+
+// The published plan does not say what to do after a break. This step is ours, and she can refuse it.
+export function afterBreak(s, sessions, now) {
+  const weeks = weeksOff(s, sessions, now), n = structuredClone(s), changes = [], t = new Date(now).toISOString()
+  for (const e of s.exercises) {
+    const p = n.plan[e.key], from = p.w; p.w = Math.max(Math.min(from, UNITS[s.unit].start), from - s.step * weeks)
+    if (p.w !== from) p.since = t
+    if (p.calm !== null) p.calm = Math.min(p.calm, p.w)
+    changes.push({ key: e.key, name: e.name, from, to: p.w, skip: p.skip, wasSkip: p.skip, why: p.w === from ? 'Stays. It is already the starting weight.' : 'Lighter after the break.' })
+  }
+  n.rested = t; n.log = [...s.log, { at: t, plan: Object.fromEntries(s.exercises.map(e => [e.key, n.plan[e.key].skip ? null : n.plan[e.key].w])) }]
+  return { state: n, changes, weeks }
+}
+
+export function fresh({ exercises, unit, step, now, weights = {}, ...rest }) {
+  const t = new Date(now).toISOString(), plan = {}
+  for (const e of exercises) plan[e.key] = { w: weights[e.key] ?? UNITS[unit].start, since: t, calm: null, skip: false }
+  return { v: 1, unit, step: step || UNITS[unit].step, exercises, plan, started: t, open: null, checks: [], log: [{ at: t, plan: Object.fromEntries(exercises.map(e => [e.key, plan[e.key].w])) }], things: [], ...rest }
+}
+
+// The heaviest weight she has trained with while the arm stayed calm.
+export function best(s) {
+  let b = null
+  for (const e of s.exercises) { const c = s.plan[e.key].calm; if (c !== null && (!b || c > b.w)) b = { w: c, name: e.name } }
+  return b
+}
+export const need = t => (t.two ? t.w / 2 : t.w)
+export const reach = (s, t) => { const b = best(s); return b ? Math.min(1, b.w / need(t)) : 0 }
+
+// Arm size: the trial sent a woman for a check when the arm grew 5% and the gap between both arms grew 5% too.
+export function armChange(first, last, side) {
+  const o = side === 'left' ? 'right' : 'left', out = []
+  for (const part of ['bicep', 'forearm']) {
+    const a = first[`${side}_${part}_cm`], b = last[`${side}_${part}_cm`], c = first[`${o}_${part}_cm`], d = last[`${o}_${part}_cm`]
+    if (![a, b, c, d].every(x => x > 0)) continue
+    const arm = (b - a) / a, gap = (b - d) / d - (a - c) / c
+    out.push({ part, arm, gap, check: arm >= 0.05 - 1e-9 && gap >= 0.05 - 1e-9 })
+  }
+  return out
+}

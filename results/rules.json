@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-26",
+  "histories": 5000,
+  "decisions": 802460,
+  "weights that went up": 189033,
+  "worse answers": 22318,
+  "breaks": 10504,
+  "broken": {
+    "went up without two good sessions": 0,
+    "went up on a weight younger than a week": 0,
+    "went up by more than one step": 0,
+    "went up after a worse answer": 0,
+    "went up on the day the arm calmed down": 0,
+    "stayed as heavy although it was blamed": 0,
+    "got heavier after a break": 0,
+    "below zero": 0
+  },
+  "broken in total": 0
+}

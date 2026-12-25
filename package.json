@@ -1,0 +1,5 @@
+{
+  "name": "armwise", "version": "1.0.0", "private": true, "type": "module", "license": "MIT",
+  "description": "Armwise picks the next weight in Hevy for people with arm swelling after breast cancer.",
+  "scripts": { "start": "node dev.mjs", "test": "node --test", "prove": "node test/prove.mjs" }, "engines": { "node": ">=20" }
+}
