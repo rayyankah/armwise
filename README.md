@@ -58,7 +58,7 @@ To put it online, import the repository into Vercel, set the same three values t
 ## Limits
 
 - No patient or lymphedema therapist has tested Armwise yet.
-- In the trial, the women trained with a fitness trainer for the first 13 weeks. An app can't replace that.
+- In the trial, the women trained with a fitness trainer for the first 13 weeks and wore a fitted compression sleeve while lifting. An app can't replace that.
 - A second trial, with 351 women, found that [exercise at home didn't improve the swelling](https://pmc.ncbi.nlm.nih.gov/articles/PMC6696732/). Armwise doesn't promise that it will.
 - Your answers are saved in one browser. You can save a copy and open it on another device.
 - It is not medical advice.
