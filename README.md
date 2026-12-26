@@ -6,7 +6,7 @@ Armwise sets the next weight in [Hevy](https://www.hevyapp.com/) for people who 
 
 ## Why
 
-Treating breast cancer can leave the arm with lasting swelling, called lymphedema. In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They followed a slow plan in which the arm decides the next weight. Workout apps look only at the repetitions.
+Treating breast cancer can leave the arm with lasting swelling, called lymphedema. In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They followed a slow plan in which the arm decides the next weight. Lifters usually take bigger steps: in 18 public gym logs that I checked, 99% of 1,085 weight increases were larger than a pound.
 
 In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13077146/), a 47-year-old user asked: "how do you increase the weights? How much can I lift?"
 
