@@ -21,6 +21,12 @@ function api(path, data) {
 const store = () => 'armwise:' + me.id
 function keep() { if (me?.id && s && !isRuth()) try { localStorage.setItem(store(), JSON.stringify(s)) } catch { trouble = 'This browser does not let Armwise save your answers. Private windows do this.' } }
 function load() { try { const x = JSON.parse(localStorage.getItem(store())); return good(x) ? x : null } catch { return null } }
+// A copy is a file, so anything could be in it. Only known exercises, plain numbers and short names are taken over.
+const clean = x => {
+  const exercises = x.exercises.map(e => { const k = EXERCISES.find(k => k.key === e.key); if (!k || !/^[\w-]{1,60}$/.test(e.id)) throw 0; return { key: k.key, name: k.name, id: e.id } })
+  const things = x.things.slice(0, 30).map((t, i) => { if (!(+t.w > 0)) throw 0; return { id: /^[\w-]{1,40}$/.test(t.id) ? t.id : 'own' + i, name: String(t.name).slice(0, 60), w: +t.w, two: !!t.two, done: isNaN(Date.parse(t.done)) ? null : t.done } })
+  return { ...x, exercises, things, arm: ['left', 'right', 'both'].includes(x.arm) ? x.arm : 'both', fresh: [], last: null, undo: null }
+}
 const good = x => x && x.v === 1 && UNITS[x.unit] && Array.isArray(x.exercises) && x.exercises.length && x.exercises.every(e => typeof x.plan?.[e.key]?.w === 'number') && Array.isArray(x.checks) && Array.isArray(x.log) && Array.isArray(x.things)
 const all = () => (s.mode === 'me' ? real : sessions)
 
@@ -193,7 +199,7 @@ document.addEventListener('change', async e => {
   const d = e.target.dataset, y = scrollY
   if (d.on) { draft.on = e.target.checked ? [...draft.on, d.on] : draft.on.filter(x => x !== d.on); draw(); scrollTo(0, y) } else if (d.thing) draft.things[d.thing].on = e.target.checked
   else if (d.tw) { const v = parseFloat(e.target.value); if (v > 0 && v <= 200) draft.things[d.tw].w = v; else e.target.value = tw(draft.things[d.tw]) }
-  else if (e.target.id === 'file') { try { const x = JSON.parse(await e.target.files[0].text()); if (!good(x) || x.mode === 'ruth') throw 0; s = { ...x, undo: null }; keep(); await refresh(); draw(); say('Your copy is open.') } catch { say('This file is not a copy from Armwise.') } }
+  else if (e.target.id === 'file') { try { const x = JSON.parse(await e.target.files[0].text()); if (!good(x) || x.mode === 'ruth') throw 0; s = clean(x); keep(); await refresh(); draw(); say('Your copy is open.') } catch { say('This file is not a copy from Armwise.') } }
 })
 document.addEventListener('submit', async e => {
   e.preventDefault(); if (e.target.id !== 'size' || busy) return; const f = new FormData(e.target), v = {}; for (const [k, x] of f) if (k !== 'consent' && x) v[k] = parseFloat(x)
