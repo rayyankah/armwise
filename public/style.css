@@ -8,7 +8,7 @@ body{margin:0;background:#fff;color:var(--ink);font:400 18px/1.5 Atkinson,"Segoe
 header,main,footer{max-width:1140px;margin:0 auto;padding-inline:24px}
 header{display:flex;align-items:center;gap:8px 28px;flex-wrap:wrap;padding-block:14px;border-bottom:1px solid var(--line)}
 .logo{font:800 25px var(--head);letter-spacing:-.02em;color:var(--ink);text-decoration:none}
-nav{display:flex;gap:4px}nav a{color:var(--ink);text-decoration:none;padding:10px 12px;min-height:44px;border-radius:8px}nav a[aria-current]{font-weight:700;box-shadow:inset 0 -3px var(--ink);border-radius:0}
+nav{display:flex;gap:4px}nav a{color:var(--ink);text-decoration:none;padding:10px 12px;min-height:44px;border-radius:8px}nav a[aria-current]{font-weight:700;background:linear-gradient(var(--ink),var(--ink)) no-repeat 0 100%/100% 3px;border-radius:0}
 #who{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:16px;color:var(--soft)}
 h1{font:800 clamp(29px,3.5vw,40px)/1.1 var(--head);letter-spacing:-.025em;margin:0;text-wrap:balance}
 h2{font:700 19px/1.3 var(--head);margin:0 0 12px}h3{font:700 17px/1.3 var(--head);margin:0 0 6px}
