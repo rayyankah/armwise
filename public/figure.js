@@ -13,7 +13,9 @@ const pts = l => l.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')
 
 export function figure(key) {
   const m = MOVES[key]
-  return `<svg class="figure" viewBox="20 6 300 312" role="img" aria-label="A person doing this exercise">
+  // Some moves go overhead, so the picture is made tall enough for the weight at its highest point.
+  const high = Math.min(...[0, .25, .5, .75, 1].map(k => { const mix = i => m.from[i] + (m.to[i] - m.from[i]) * k; return at(at(m.neck, mix(0), UP), mix(1), FORE)[1] })), top = Math.min(6, Math.floor(high - 28))
+  return `<svg class="figure" viewBox="20 ${top} 300 ${318 - top}" role="img" aria-label="A person doing this exercise">
     <line class="ground" x1="30" x2="310" y1="315" y2="315"/>${m.bench ? '<path class="bench" d="M52 238H226M76 238V315M204 238V315"/>' : ''}
     <g class="far"><polyline data-far/><circle r="15" data-fw/></g>
     <g class="body"><polyline class="leg" points="${pts(m.legs)}"/><line class="torso" x1="${m.hip[0]}" y1="${m.hip[1]}" x2="${m.neck[0]}" y2="${m.neck[1]}"/><circle class="skull" cx="${m.head[0]}" cy="${m.head[1]}" r="24"/></g>

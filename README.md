@@ -42,7 +42,7 @@ You need Node 20 or newer. There is nothing to install.
 
 ```
 npm start          then open http://localhost:3000
-npm test           33 tests for the rule and the server
+npm test           34 tests for the rule and the server
 npm run prove      the 5,000 half years, about a minute
 ```
 

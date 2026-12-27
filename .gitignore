@@ -5,3 +5,4 @@ node_modules/
 tokens.json
 proof/
 .vercel/
+profile-*/
