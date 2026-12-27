@@ -38,9 +38,9 @@ async function toHevy(n) {
 }
 // While Hevy saves, the page stays as it is and only the pressed button changes.
 let pressed = null
-function work(label) {
-  busy = !!label; main.inert = busy && !isRuth()
-  if (busy && !isRuth() && pressed?.isConnected) { pressed.classList.add('work'); pressed.textContent = label }
+function work(label, hevy = !isRuth()) {
+  busy = !!label; main.inert = busy && hevy
+  if (busy && hevy && pressed?.isConnected) { pressed.classList.add('work'); pressed.textContent = label }
   if (!busy && $('.a')) shown.delete($('.a'))
 }
 async function change(n, said, changes, extra = {}) {
@@ -108,7 +108,7 @@ function plan() {
 }
 const TICK = '<svg class="tickmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l6 6L21 6"/></svg>'
 function things() {
-  const b = best(s), n = w => +w.toFixed(1)
+  const b = best(s), n = w => +w.toFixed(s.unit === 'kg' ? 2 : 1)
   return `<h2>${you('Things you stopped lifting', 'Things Ruth stopped lifting')}</h2><ul class="things">${sorted().map(t => { const r = t.done ? 1 : reach(s, t), wait = s.open || s.stopped, each = t.two ? ' in each arm' : ''
     const sub = t.done ? `<p>Lifted on ${date(t.done)}</p>` : r < 1 ? `<p>${n(b?.w || 0)} of about ${n(need(t))} ${s.unit}${each}</p>` : wait ? `<p>Wait until ${you('your', 'her')} arm is calm.</p>` : `<p>About ${W(n(need(t)))}${each}. ${you('You have', 'She has')} trained with that.</p><button class="noprint" data-lift="${esc(t.id)}">${you('I', 'She')} lifted it</button>`
     return `<li${ui.just === t.id ? ' class="just"' : ''}><span class="thing" data-id="${esc(t.id)}" data-f="${Math.round(r * 100)}">${esc(t.name)}</span>${t.done ? TICK : ''}${sub}</li>` }).join('') || '<li><p>Nothing here yet. Add things in <a href="#setup">your settings</a>.</p></li>'}</ul>`
@@ -137,11 +137,11 @@ function chart(e) {
 }
 function recordPage() {
   const list = isRuth() ? s.sizes : sizes, side = s.arm === 'right' ? 'right' : 'left', bad = s.checks.filter(c => c.answer === 'worse').length, grown = list.length > 1 && s.arm !== 'both' ? armChange(list[0], list.at(-1), side).filter(x => x.check) : []
-  const f = v => (v ? v + ' cm' : '')
+  const f = v => (v ? v.toFixed(1) : '')
   return `<div class="record"><div class="head"><h1>${you('Arm record', "Ruth's arm record")}</h1><button class="main noprint" data-do="print">Print for ${you('my', 'her')} therapist</button></div>
   ${isRuth() ? '<p class="soft">Ruth and her numbers are made up.</p>' : ''}<dl class="facts"><div><dt>Dates</dt><dd>${date(s.started)} to ${date(now())}</dd></div><div><dt>Treated arm</dt><dd>${s.arm === 'both' ? 'Both' : side === 'left' ? 'Left' : 'Right'}</dd></div><div><dt>Arm was worse</dt><dd>${bad} of ${s.checks.length} times</dd></div></dl>
   <section><h2>Weights</h2><div class="multi five">${s.exercises.map(chart).join('')}</div>${bad ? '<p class="small soft" style="margin-top:10px">A red dot marks a day when the arm was worse.</p>' : ''}</section>
-  <section><h2>Arm size</h2>${grown.length ? `<p class="stop">The ${side} arm measures ${Math.round(grown[0].arm * 100)}% more than the first time, and the other arm didn't grow with it. In the trial, a 5% rise was a reason to see a lymphedema therapist.</p>` : ''}${list.length ? `<table><thead><tr><th>Date</th><th>Left upper arm</th><th>Right upper arm</th><th>Left forearm</th><th>Right forearm</th></tr></thead><tbody>${list.map(m => `<tr><td>${date(m.date)}</td><td>${f(m.left_bicep_cm)}</td><td>${f(m.right_bicep_cm)}</td><td>${f(m.left_forearm_cm)}</td><td>${f(m.right_forearm_cm)}</td></tr>`).join('')}</tbody></table>` : '<p>No sizes yet. The trial measured both arms once a month.</p>'}
+  <section><h2>Arm size in cm</h2>${grown.length ? `<p class="stop">The ${side} arm measures ${Math.round(grown[0].arm * 100)}% more than the first time, and the other arm didn't grow with it. In the trial, a 5% rise was a reason to see a lymphedema therapist.</p>` : ''}${list.length ? `<table><thead><tr><th>Date</th><th>Left upper arm</th><th>Right upper arm</th><th>Left forearm</th><th>Right forearm</th></tr></thead><tbody>${list.map(m => `<tr><td>${date(m.date)}</td><td>${f(m.left_bicep_cm)}</td><td>${f(m.right_bicep_cm)}</td><td>${f(m.left_forearm_cm)}</td><td>${f(m.right_forearm_cm)}</td></tr>`).join('')}</tbody></table>` : '<p>No sizes yet. The trial measured both arms once a month.</p>'}
   ${isRuth() ? '' : `<form id="size" class="noprint" style="margin-top:22px"><h3>Add today's sizes</h3><p>Use a soft tape, and measure at the same places every time.</p><div class="grid">${[['left_bicep_cm', 'Left upper arm, cm'], ['right_bicep_cm', 'Right upper arm, cm'], ['left_forearm_cm', 'Left forearm, cm'], ['right_forearm_cm', 'Right forearm, cm']].map(([k, t]) => `<label>${t}<input type="number" name="${k}" min="10" max="90" step="0.1" inputmode="decimal"></label>`).join('')}</div><label class="tick"><input type="checkbox" name="consent"><span>I agree that Armwise saves these sizes, which are health data, in my Hevy body measurements.</span></label><button>Save in Hevy</button></form>`}</section>
   <section class="printonly"><p>Rule: up by ${W(s.step)} after two sessions with every set of ten, a week at the same weight and a calm arm. Lighter or skipped when the arm gets worse. Source: PAL trial, PMC2730488 and PMC5738921.</p></section>
   ${isRuth() ? '' : `<section class="noprint"><h2>Your data</h2><p>Your answers about your arm are only in this browser. Save a copy before you change phones.</p><div class="row"><button data-do="copy">Save a copy</button><button data-do="open">Open a copy</button><button class="plain" data-do="forget">Delete my answers and disconnect</button></div><input type="file" id="file" accept="application/json" hidden></section>`}</div>`
@@ -165,7 +165,7 @@ function setupPage() {
   <div class="row"><button class="main" data-do="begin" ${ready ? '' : 'disabled'}>${d.edit ? 'Save' : 'Put this workout in Hevy'}</button>${d.edit ? '<a class="button" href="#today">Cancel</a>' : ''}${ready ? '' : '<span class="soft small">Answer the first two questions first.</span>'}</div></div>`
 }
 async function begin() {
-  if (busy) return; work('Saving in Hevy'); trouble = ''; const d = draft
+  if (busy) return; work('Saving in Hevy', true); trouble = ''; const d = draft
   try {
     const chosen = d.things.filter(t => t.on).map(t => ({ id: t.id, name: t.name, w: tw(t), two: !!t.two, done: t.done || null }))
     let ids = Object.fromEntries((isRuth() ? [] : s.exercises).map(e => [e.key, e.id]))
