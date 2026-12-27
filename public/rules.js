@@ -42,24 +42,24 @@ export function decide(s, sessions, answer, suspects, now) {
     const p = n.plan[e.key], from = p.w, was = p.skip, since = own.filter(x => new Date(x.start) >= new Date(p.since) && x.ex[e.id]?.length)
     let why
     if (answer === 'worse') {
-      if (suspects.length && !suspects.includes(e.key)) why = p.skip ? 'Still skipped.' : 'Stays, because it was not picked.'
+      if (suspects.length && !suspects.includes(e.key)) why = p.skip ? 'Still skipped.' : ''
       else if (p.skip) why = 'Still skipped.'
       else {
         const lower = p.calm !== null && p.calm < p.w ? p.calm : floorTo(p.w - step, step)
         if (p.w <= 0) { p.skip = true; p.since = t; why = 'Skipped until the arm is calm again.' }
-        else { p.w = Math.min(lower, p.w - step); p.w = Math.max(0, p.w); p.since = t; why = 'Lighter until the arm is calm again.' }
+        else { p.w = Math.min(lower, p.w - step); p.w = Math.max(0, p.w); p.since = t; why = 'Lighter, because the arm is worse.' }
         if (p.calm !== null) p.calm = Math.min(p.calm, p.w)
       }
     } else {
       const good = since.filter(x => clean(x, e.id, toKg(p.w, s.unit), sets)).length
-      if (p.skip) { p.skip = false; p.since = t; why = 'Back again, because the arm is calm.' }
+      if (p.skip) { p.skip = false; p.since = t; why = 'Back in, because the arm is calm.' }
       else {
         if (since.some(x => clean(x, e.id, toKg(p.w, s.unit), 1))) p.calm = Math.max(p.calm ?? 0, p.w)
-        if (wasOpen) why = 'Stays, because the arm has only just calmed down.'
-        else if (good >= NEED && days(p.since, now) >= WEEK) { p.w += step; p.since = t; why = 'Up one step: two good sessions and a calm arm.' }
-        else if (good >= NEED) why = 'Stays until this weight is a week old.'
-        else if (!since.length) why = 'Stays, because there was no workout with it yet.'
-        else why = good ? 'Stays. One more session with every set of ten.' : 'Stays until two sessions have every set of ten.'
+        if (wasOpen) why = 'The arm has only just calmed down, so this stays the same.'
+        else if (good >= NEED && days(p.since, now) >= WEEK) { p.w += step; p.since = t; why = 'Up after two good sessions and a calm arm.' }
+        else if (good >= NEED) why = 'This weight stays for a full week first.'
+        else if (!since.length) why = 'No workout with this weight yet.'
+        else why = good ? 'One more session with ten in every set, then it can go up.' : 'It can go up after two sessions with ten in every set.'
       }
     }
     changes.push({ key: e.key, name: e.name, from, to: p.w, skip: p.skip, wasSkip: was, why })
@@ -76,7 +76,7 @@ export function afterBreak(s, sessions, now) {
     const p = n.plan[e.key], from = p.w; p.w = Math.max(Math.min(from, UNITS[s.unit].start), from - s.step * weeks)
     if (p.w !== from) p.since = t
     if (p.calm !== null) p.calm = Math.min(p.calm, p.w)
-    changes.push({ key: e.key, name: e.name, from, to: p.w, skip: p.skip, wasSkip: p.skip, why: p.w === from ? 'Stays. It is already the starting weight.' : 'Lighter after the break.' })
+    changes.push({ key: e.key, name: e.name, from, to: p.w, skip: p.skip, wasSkip: p.skip, why: p.w === from ? 'Already the starting weight.' : 'Lighter after the break.' })
   }
   n.rested = t; n.log = [...s.log, { at: t, plan: Object.fromEntries(s.exercises.map(e => [e.key, n.plan[e.key].skip ? null : n.plan[e.key].w])) }]
   return { state: n, changes, weeks }

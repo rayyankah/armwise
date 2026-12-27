@@ -2,11 +2,11 @@
 
 Armwise sets the next weight in [Hevy](https://www.hevyapp.com/) for people who lift after breast cancer and who have lymphedema, or could get it. A weight goes up only after two good sessions, and only if the arm stayed calm.
 
-![Armwise after a calm week: the workout is half a pound heavier and the kettle is within reach](docs/today.png)
+![Armwise after a calm week: the workout is half a pound heavier, and the kettle can be marked as lifted](docs/today.png)
 
 ## Why
 
-Treating breast cancer can leave the arm with lasting swelling, called lymphedema. In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They followed a slow plan in which the arm decides the next weight. Lifters usually take bigger steps: in 18 public gym logs that I checked, 99% of 1,085 weight increases were larger than a pound.
+Treating breast cancer can leave the arm with lasting swelling, called lymphedema. In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They followed a slow plan and only added weight while the arm stayed calm. Lifters usually take bigger steps: in 18 public gym logs that I checked, 99% of 1,085 weight increases were larger than a pound.
 
 In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13077146/), a 47-year-old user asked: "how do you increase the weights? How much can I lift?"
 
@@ -19,7 +19,7 @@ In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13
 5. If you missed a week or more, it suggests a lighter start.
 6. The arm record shows every change and both arm sizes on one page that you can print for your therapist.
 
-As your calm weights rise, the names of the things you stopped lifting fill with colour. When you lift one of them yourself, you hold a button to mark it.
+As your calm weights rise, the names of the things you stopped lifting fill with colour. When you have lifted one of them yourself, you press a button to mark it.
 
 ## The rule
 
