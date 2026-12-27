@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'
 Object.assign(process.env, { HEVY_CLIENT_ID: 'id', HEVY_CLIENT_SECRET: 'secret-for-tests', HEVY_REDIRECT_URI: 'http://localhost:3000/oauth/callback' })
 const { handle, seal, open, merge } = await import('../server/hevy.mjs')
-let H; const reset = () => { H = { routines: {}, sizes: {}, refresh: 'r1', n: 1, seen: [], down: false, limit: false, forget: false } }
+let H; const reset = () => { H = { routines: {}, sizes: {}, refresh: 'r1', n: 1, seen: [], down: false, limit: false, forget: false, noscope: false, done: [] } }
 globalThis.fetch = async (url, o = {}) => {
   const u = new URL(url), m = o.method || 'GET', J = (c, x) => new Response(JSON.stringify(x), { status: c }); H.seen.push(`${m} ${u.pathname}`)
   if (H.down) throw Error('no network')
@@ -12,6 +12,8 @@ globalThis.fetch = async (url, o = {}) => {
   if (u.pathname === '/v1/routines' && m === 'POST') { if (H.limit) return J(403, { error: 'routine-limit-exceeded' }); H.routines.abcdefgh1 = { id: 'abcdefgh1', ...b.routine }; return J(201, { routine: H.routines.abcdefgh1 }) }
   if (u.pathname === '/v1/routines') return J(200, { page_count: 1, routines: Object.values(H.routines) })
   if (r) { const x = H.routines[r[1]]; if (!x) return J(404, {}); if (m === 'PUT' && !H.forget) H.routines[r[1]] = { ...x, ...b.routine }; return J(200, { routine: H.routines[r[1]] }) }
+  if (u.pathname === '/v1/workouts' && m === 'POST') { if (H.noscope) return J(403, { error: 'forbidden' }); H.done.push(b.workout); return J(201, { workout: [{ id: 'new' + H.done.length }] }) }
+  if (u.pathname === '/v1/workouts' && H.done.length) return J(200, { page_count: 1, workouts: H.done.map((w, i) => ({ id: 'new' + (i + 1), ...w })) })
   if (u.pathname === '/v1/workouts') { const p = +u.searchParams.get('page'); return J(200, { page_count: 5, workouts: Array.from({ length: 10 }, (_, i) => ({ id: `w${p}-${i}`, start_time: new Date(Date.UTC(2026, 5, 60 - (p - 1) * 10 - i)).toISOString(), title: 'x', exercises: [{ exercise_template_id: 'ROW1', title: 'Row', sets: [{ type: 'normal', weight_kg: 1, reps: 10 }] }] })) }) }
   if (u.pathname === '/v1/body_measurements' && m === 'POST') { if (H.sizes[b.date]) return J(409, {}); H.sizes[b.date] = b; return J(201, {}) }
   if (u.pathname === '/v1/body_measurements') return J(200, { page_count: 1, body_measurements: Object.values(H.sizes) })
@@ -45,3 +47,7 @@ test('a new refresh token is kept, also when the request fails afterwards', asyn
   reset(); const old = 'aw=' + seal({ a: 'a0', r: 'r1', t: 0, id: 'u1', name: 'ruth' }); const a = await ask('POST', '/api/plan', { jar: old, body: { routine: 'gone-gone', items: [row(1)] } }); assert.equal(a.code, 404); assert.equal(open(a.h['set-cookie'][0].match(/aw=([^;]+)/)[1]).r, 'r2'); assert.equal((await ask('GET', '/api/routine', { jar: old })).j.code, 'signed-out') })
 test('reads workouts back to a date, and not further', async () => { reset(); const a = await ask('GET', '/api/workouts?since=' + new Date(Date.UTC(2026, 5, 45)).toISOString()); assert.equal(a.j.workouts.length, 16); assert.equal(a.j.complete, true); assert.ok(!('title' in a.j.workouts[0].ex)) })
 test('arm sizes need consent and keep what was measured that day', async () => { reset(); H.sizes['2026-12-26'] = { date: '2026-12-26', weight_kg: 70, waist: 80, picture_url: 'x' }; assert.equal((await ask('POST', '/api/arm', { body: { date: '2026-12-26', left_bicep_cm: 30 } })).code, 400); assert.equal((await ask('POST', '/api/arm', { body: { date: '2026-12-26', consent: true, left_bicep_cm: 30 } })).code, 200); assert.equal(H.sizes['2026-12-26'].waist, 80); assert.equal(H.sizes['2026-12-26'].left_bicep_cm, 30); assert.ok(!('picture_url' in H.sizes['2026-12-26'])) })
+const did = (o = {}) => ({ start: '2026-12-27T10:00:00.400Z', end: '2026-12-27T10:25:00.000Z', items: [{ id: 'ROW1', sets: [{ kg: 2.268, reps: 10 }, { kg: 2.268, reps: 8 }] }], ...o })
+test('a finished workout is saved in Hevy, private, with what was really done', async () => { reset(); assert.equal((await ask('POST', '/api/workout', { body: did() })).j.id, 'new1'); const w = H.done[0]; assert.equal(w.is_private, true); assert.equal(w.title, 'Armwise'); assert.deepEqual(w.exercises[0].sets.map(s => s.reps), [10, 8]); assert.equal(w.exercises[0].sets[0].weight_kg, 2.268) })
+test('saving again after a lost answer does not save it twice', async () => { reset(); await ask('POST', '/api/workout', { body: did() }); assert.equal((await ask('POST', '/api/workout', { body: did({ again: true }) })).j.id, 'new1'); assert.equal(H.done.length, 1) })
+test('impossible workouts and a missing permission', async () => { reset(); for (const o of [{ items: [] }, { start: 'x' }, { end: '2026-12-26T10:00:00Z' }, { items: [{ id: '../x', sets: [{ kg: 1, reps: 1 }] }] }, { items: [{ id: 'ROW1', sets: [{ kg: -1, reps: 1 }] }] }]) assert.equal((await ask('POST', '/api/workout', { body: did(o) })).code, 400); assert.equal(H.done.length, 0); H.noscope = true; assert.equal((await ask('POST', '/api/workout', { body: did() })).j.code, 'permission') })

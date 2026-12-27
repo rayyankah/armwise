@@ -30,6 +30,7 @@ async function call(ctx, method, path, data) {
   if (r.status === 401) throw new Fail(401, 'signed-out', 'Hevy asks you to connect again.')
   if (r.status === 429) throw new Fail(429, 'busy', 'Hevy is busy. Please try again in a few minutes.')
   if (r.status === 403 && /routine-limit/.test(text)) throw new Fail(403, 'routine-limit', 'Your free Hevy account already has 4 routines. Delete one in Hevy, then press the button again.')
+  if (r.status === 403) throw new Fail(403, 'permission', 'Armwise has no permission for this yet. Please connect Hevy once more.')
   if (r.status === 404) throw new Fail(404, 'missing', 'Hevy could not find it.')
   if (r.status === 409) throw new Fail(409, 'exists', 'It already exists.')
   throw new Fail(r.status >= 500 ? 503 : 400, 'refused', 'Hevy refused this. Nothing was changed.')
@@ -91,6 +92,20 @@ const routes = {
     const wrong = list.filter(i => !m.missing.includes(i.id) && !seen(back).some(e => e.id === i.id && e.kg.length && e.kg.every(k => Math.abs(k - (i.skip ? 0 : i.kg)) < 0.01)))
     if (wrong.length) throw new Fail(502, 'not-saved', 'Hevy did not keep the new weights. Please try again.')
     return { routine: b.routine, title: back.title, now: seen(back), missing: m.missing }
+  },
+  // Saves a workout that was done in Armwise. After a lost connection it first looks whether Hevy already has it.
+  'POST /api/workout': async (ctx, u, b) => {
+    const start = new Date(b.start), end = new Date(b.end), long = end - start
+    if (isNaN(long) || long < 0 || long > 864e5) throw new Fail(400, 'bad-input', 'The time of the workout is not possible.')
+    if (!Array.isArray(b.items) || !b.items.length || b.items.length > 12) throw new Fail(400, 'bad-input', 'The workout is empty.')
+    const exercises = b.items.map(i => {
+      if (!/^[\w-]{4,40}$/.test(i.id || '') || !Array.isArray(i.sets) || !i.sets.length || i.sets.length > 10) throw new Fail(400, 'bad-input', 'An exercise is not known.')
+      return { exercise_template_id: i.id, superset_id: null, sets: i.sets.map(x => ({ type: 'normal', weight_kg: Math.round(num(x.kg, 0, 200) * 1e4) / 1e4, reps: Math.round(num(x.reps, 0, 100)) })) }
+    })
+    if (b.again) { const j = await call(ctx, 'GET', '/v1/workouts?page=1&pageSize=10'), had = (j.workouts || []).find(w => Math.abs(new Date(w.start_time) - start) < 1500); if (had) return { id: had.id } }
+    const iso = d => d.toISOString().slice(0, 19) + 'Z'
+    const w = one(await call(ctx, 'POST', '/v1/workouts', { workout: { title: TITLE, description: null, start_time: iso(start), end_time: iso(new Date(Math.max(+end, +start + 1000))), is_private: true, exercises } }), 'workout')
+    return { id: w.id }
   },
   'GET /api/arm': async ctx => {
     const out = []; for (let p = 1, n = 1; p <= n && p <= 12; p++) { let j; try { j = await call(ctx, 'GET', `/v1/body_measurements?page=${p}&pageSize=10`) } catch (e) { if (e.status === 404) break; throw e } n = j.page_count || 1; out.push(...(j.body_measurements || [])) }

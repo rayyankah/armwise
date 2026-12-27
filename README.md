@@ -1,8 +1,10 @@
 # Armwise
 
-Armwise sets the next weight in [Hevy](https://www.hevyapp.com/) for people who lift after breast cancer and who have lymphedema, or could get it. A weight goes up only after two good sessions, and only if the arm stayed calm.
+Armwise is a strength workout for people who have had breast cancer and whose arm swells, or could. It shows each exercise, counts the repetitions, and saves the workout in [Hevy](https://www.hevyapp.com/). The next day it asks about the arm, and the weight goes up by half a pound only if the arm feels the same as usual.
 
-![Armwise after a calm week: the workout is half a pound heavier, and the kettle can be marked as lifted](docs/today.png)
+Try it without an account: https://armwise-app.vercel.app
+
+![The end of a workout in Armwise: Ruth lifted the weight of a full kettle 150 times](docs/end.png)
 
 ## Why
 
@@ -12,22 +14,22 @@ In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13
 
 ## What it does
 
-1. You say that your doctor or therapist agrees, which arm was treated, and which everyday things you stopped lifting.
-2. Armwise makes one routine in Hevy with five arm exercises, starting at 1 lb.
-3. After a workout it asks how your arm has been. If you press "Calm" and the rule allows it, the weights in your Hevy routine go up by half a pound. You can undo it.
-4. If your arm is worse, you pick the exercises that may have caused it, and those go back to the last calm weight.
-5. If you missed a week or more, it suggests a lighter start.
-6. The arm record shows every change and both arm sizes on one page that you can print for your therapist.
+1. **Set up.** You say that your doctor or therapist agrees, which arm was treated, what you want to lift again and on which days you train.
+2. **Train.** A figure shows the move at the right speed while a voice counts to ten. Then you get a minute of rest. There are five exercises, starting at 1 lb.
+3. **See what you did.** The workout ends with a sum, such as "You lifted the weight of a full kettle 150 times". It is saved in Hevy as a private workout.
+4. **Answer one question.** The next day, Armwise asks how the arm has been. If it is the same as usual and the rule allows it, the routine in Hevy gets half a pound heavier. You can undo it.
+5. **Go lighter when the arm is worse.** You pick the exercises that may have caused it, and those go back to the last weight that was fine. You can also stop in the middle of a workout.
+6. **Show your therapist.** The progress page has every weight, every bad day and both arm sizes, and it prints on one page.
 
-As your calm weights rise, the names of the things you stopped lifting fill with colour. When you have lifted one of them yourself, you press a button to mark it.
+A row of everyday things fills up as the weights rise: a tin of soup, a full mug, a kettle, a bag of shopping, a grandchild. When you have lifted the real one at home, you mark it.
 
 ## The rule
 
 | What happened | What Armwise does | Where the rule comes from |
 |---|---|---|
 | Start | 1 lb or no weight | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/) |
-| Two sessions with every set of ten, a week at this weight, a calm arm | Half a pound more (250 g for people who use kilograms) | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/), [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC5738921/) |
-| The arm is worse | The exercise gets lighter or is skipped until the arm is calm | PAL protocol |
+| Two sessions with every set of ten, a week at this weight, an arm that feels as usual | Half a pound more (250 g for people who use kilograms) | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/), [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC5738921/) |
+| The arm is worse | The exercise gets lighter or is left out until the arm is back to usual | PAL protocol |
 | Still worse after a week | "Call your lymphedema therapist" | PAL protocol |
 | Fever, or hot red skin | Everything stops, and it says to call a doctor that day | [NHS](https://www.nhs.uk/conditions/lymphoedema/) |
 | A missed week | One step less for each week, if you agree | My own choice, because the papers don't say |
@@ -40,7 +42,7 @@ You need Node 20 or newer. There is nothing to install.
 
 ```
 npm start          then open http://localhost:3000
-npm test           26 tests for the rule and the server
+npm test           33 tests for the rule and the server
 npm run prove      the 5,000 half years, about a minute
 ```
 
@@ -51,7 +53,8 @@ To put it online, import the repository into Vercel, set the same three values t
 ## How it is built
 
 - `public/rules.js` makes every decision. It uses no network and no page, so it can be tested alone.
-- `public/app.js` draws the pages. There is no framework.
+- `public/player.js` leads the workout, `public/figure.js` draws the person, and `public/voice.js` counts aloud.
+- `public/app.js` draws the other pages. There is no framework.
 - `server/hevy.mjs` talks to Hevy. There is no database. The tokens are in an encrypted cookie, and the answers about the arm stay in the browser.
 - Hevy replaces a whole routine when it is changed, so the server reads it first, copies back everything the person added, and changes only the weights. Then it reads the routine again to check that Hevy kept them.
 
@@ -60,6 +63,7 @@ To put it online, import the repository into Vercel, set the same three values t
 - No patient or lymphedema therapist has tested Armwise yet.
 - In the trial, the women trained with a fitness trainer for the first 13 weeks and wore a fitted compression sleeve while lifting. An app can't replace that.
 - A second trial, with 351 women, found that [exercise at home didn't improve the swelling](https://pmc.ncbi.nlm.nih.gov/articles/PMC6696732/). Armwise doesn't promise that it will.
+- Saving a workout in Hevy needs the `modify-workout` permission. The Hevy app behind the public site doesn't have it yet, so there a finished workout stays in the browser and still counts for the plan.
 - Your answers are saved in one browser. You can save a copy and open it on another device.
 - It is not medical advice.
 

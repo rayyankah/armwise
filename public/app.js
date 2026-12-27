@@ -1,246 +1,390 @@
-import { EXERCISES, UNITS, DAY, decide, afterBreak, weeksOff, lastSession, fresh, toKg, fromKg, setsFor, best, reach, need, days, armChange, mine } from './rules.js'
-import { ruth, session, THINGS } from './sample.js'
-const $ = q => document.querySelector(q), main = $('#main')
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
-let me = null, s = null, sessions = [], real = [], ui = {}, draft = null, busy = false, trouble = '', sizes = []
-const isRuth = () => s?.mode === 'ruth', now = () => Date.now() + (s?.ahead || 0) * DAY
-const you = (a, b) => (isRuth() ? b : a), W = (w, u = s.unit) => (w ? `${+w.toFixed(2)} ${u}` : 'no weight')
-const day = d => new Date(d).toLocaleDateString('en-GB', { weekday: 'long' }), date = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
-const when = d => { const n = Math.floor(days(new Date(d).setHours(0, 0, 0, 0), now())); return n <= 0 ? "today's" : n === 1 ? "yesterday's" : n < 7 ? `${day(d)}'s` : 'the last' }
+import { EXERCISES, UNITS, DAY, decide, afterBreak, weeksOff, lastSession, nextDay, fresh, toKg, fromKg, setsFor, best, days, armChange } from './rules.js'
+import { ruth, session } from './sample.js'
+import { THINGS, art, perArm, equals } from './things.js'
+import { figure, pose, lift, REP } from './figure.js'
+import { play } from './player.js'
 
+const $ = q => document.querySelector(q), main = $('#main')
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+let me = null       // who is connected to Hevy
+let s = null        // the plan: weights, answers and settings
+let made = []       // made-up workouts, for Ruth and for the test mode
+let real = []       // workouts from Hevy
+let sizes = []      // arm sizes from Hevy
+let ui = {}, setup = null, trouble = '', busy = false
+
+const isRuth = () => s.mode === 'ruth', isMe = () => s.mode === 'me', all = () => (isMe() ? [...real, ...(s.kept || []).filter(k => !inHevy(k))] : made)
+// A finished workout is kept here until Hevy has it, so it is never lost and always counts.
+const inHevy = k => real.some(x => Math.abs(new Date(x.start) - new Date(k.start)) < 1500)
+const now = () => Date.now() + (s?.ahead || 0) * DAY, iso = (t = now()) => new Date(t).toISOString()
+const you = (a, b) => (isRuth() ? b : a), Cap = t => t[0].toUpperCase() + t.slice(1)
+const W = (w, u = s.unit) => (w ? `${+w.toFixed(2)} ${u}` : 'no weight')
+const small = () => (s.unit === 'lb' ? 'half a pound' : `${W(s.step)}`)
+const weekday = d => new Date(d).toLocaleDateString('en-GB', { weekday: 'long' }), date = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1')
+const on = () => s.exercises.filter(e => !s.plan[e.key].skip)
+
+/* ---------- Hevy ---------- */
 // Everything goes through one queue, because each Hevy refresh token works only once.
 let line = Promise.resolve()
 const lock = f => (navigator.locks ? navigator.locks.request('armwise', f) : f())
 function api(path, data) {
   const go = () => lock(async () => {
-    let r; try { r = await fetch('/api/' + path, data ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-armwise': '1' }, body: JSON.stringify(data) } : {}) } catch { throw Error('You seem to be offline. Nothing was changed.') }
-    const j = await r.json().catch(() => ({})); if (!r.ok) { const e = Error(j.error || 'Something went wrong. Nothing was changed.'); e.code = j.code; throw e } return j
+    let r
+    try { r = await fetch('/api/' + path, data ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-armwise': '1' }, body: JSON.stringify(data) } : {}) } catch { throw Error('You seem to be offline.') }
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) { const e = Error(j.error || 'Something went wrong.'); e.code = j.code; throw e }
+    return j
   })
   return (line = line.then(go, go))
 }
-const store = () => 'armwise:' + me.id
-function keep() { if (me?.id && s && !isRuth()) try { localStorage.setItem(store(), JSON.stringify(s)) } catch { trouble = 'This browser does not let Armwise save your answers. Private windows do this.' } }
-function load() { try { const x = JSON.parse(localStorage.getItem(store())); return good(x) ? x : null } catch { return null } }
-// A copy is a file, so anything could be in it. Only known exercises, plain numbers and short names are taken over.
-const clean = x => {
-  const exercises = x.exercises.map(e => { const k = EXERCISES.find(k => k.key === e.key); if (!k || !/^[\w-]{1,60}$/.test(e.id)) throw 0; return { key: k.key, name: k.name, id: e.id } })
-  const things = x.things.slice(0, 30).map((t, i) => { if (!(+t.w > 0)) throw 0; return { id: /^[\w-]{1,40}$/.test(t.id) ? t.id : 'own' + i, name: String(t.name).slice(0, 60), w: +t.w, two: !!t.two, done: isNaN(Date.parse(t.done)) ? null : t.done } })
-  return { ...x, exercises, things, arm: ['left', 'right', 'both'].includes(x.arm) ? x.arm : 'both', last: null, undo: null }
-}
-const good = x => x && x.v === 1 && UNITS[x.unit] && Array.isArray(x.exercises) && x.exercises.length && x.exercises.every(e => typeof x.plan?.[e.key]?.w === 'number') && Array.isArray(x.checks) && Array.isArray(x.log) && Array.isArray(x.things)
-const all = () => (s.mode === 'me' ? real : sessions)
-
 async function toHevy(n) {
   if (n.mode === 'ruth') return n
   const at = Date.now() + (n.ahead || 0) * DAY
   const r = await api('plan', { routine: n.routine || null, items: n.exercises.map(e => ({ id: e.id, kg: toKg(n.plan[e.key].w, n.unit), sets: setsFor(n, at), skip: n.plan[e.key].skip })) })
   return { ...n, routine: r.routine, missing: r.missing }
 }
-// While Hevy saves, the page stays as it is and only the pressed button changes.
-let pressed = null
-function work(label, hevy = !isRuth()) {
-  busy = !!label; main.inert = busy && hevy
-  if (busy && hevy && pressed?.isConnected) { pressed.classList.add('work'); pressed.textContent = label }
-  if (!busy && $('.a')) shown.delete($('.a'))
+function failed(e) {
+  trouble = e.message
+  if (e.code === 'missing') { s = { ...s, routine: null }; keep(); trouble = 'The Armwise routine is no longer in Hevy. Press the button again to make a new one.' }
+  if (e.code === 'signed-out') { me = { connected: false }; hint(null) }
+  ui.again = e.code === 'permission' || e.code === 'signed-out'
 }
-async function change(n, said, changes, extra = {}) {
-  if (busy) return; work('Saving in Hevy'); trouble = ''
-  const old = structuredClone(s); delete old.undo
-  try { n = await toHevy({ ...n, last: { said, changes, at: new Date(now()).toISOString(), ...extra } }); n.undo = old; s = n; ui.pick = null; keep() }
-  catch (e) { trouble = e.message; if (e.code === 'missing') { s = { ...s, routine: null }; trouble = 'Your Armwise routine is no longer in Hevy. Press the same button again to make a new one.'; keep() } if (e.code === 'signed-out') me = { connected: false, lost: true } }
-  work(); draw(); $('.said')?.focus({ preventScroll: true }); toToday()
+async function refresh() {
+  if (!isMe()) return
+  try {
+    real = (await api('workouts?since=' + encodeURIComponent(s.started))).workouts; trouble = ''
+    const left = (s.kept || []).filter(k => !inHevy(k)); if (left.length !== (s.kept || []).length) { s = { ...s, kept: left }; keep() }
+    for (const k of left) if (!k.refused && !k.busy) try { await sendWorkout(k, true); real = [...real, k] } catch {}
+  } catch (e) { failed(e) }
 }
-async function undo() {
-  if (busy || !s.undo) return; work('Saving in Hevy'); trouble = ''
-  try { const o = { ...s.undo, routine: s.routine, last: { said: `The old weights are back${isRuth() ? '' : ' in Hevy'}.`, changes: [] } }; s = await toHevy(o); keep() } catch (e) { trouble = e.message }
-  work(); draw()
+const loadSizes = async () => { try { sizes = (await api('arm')).sizes.sort((a, b) => a.date.localeCompare(b.date)) } catch (e) { failed(e) } }
+
+/* ---------- Keeping the plan in this browser ---------- */
+const store = () => 'armwise2:' + me.id
+const hint = m => { try { m ? localStorage.setItem('armwise:me', JSON.stringify({ id: m.id, name: m.name })) : localStorage.removeItem('armwise:me') } catch {} }
+const hinted = () => { try { return JSON.parse(localStorage.getItem('armwise:me')) } catch { return null } }
+function keep() {
+  if (!me?.id || !s || isRuth()) return
+  try { localStorage.setItem(store(), JSON.stringify({ ...s, made: isMe() ? undefined : made.slice(-40) })) } catch { trouble = 'This browser does not let Armwise save your answers. Private windows do this.' }
 }
-// Scrolls only when the answer is out of sight.
-function toToday() { const y = $('.today')?.getBoundingClientRect().top; if (y < 0 || y > innerHeight * .4) scrollTo({ top: scrollY + y - 14, behavior: 'smooth' }) }
+const good = x => x && x.v === 2 && UNITS[x.unit] && Array.isArray(x.exercises) && x.exercises.length && x.exercises.every(e => typeof x.plan?.[e.key]?.w === 'number') && Array.isArray(x.checks) && Array.isArray(x.log)
+function load() { try { const x = JSON.parse(localStorage.getItem(store())); return good(x) ? x : null } catch { return null } }
+// A copy is a file, so anything could be in it. Only known exercises, plain numbers and short names are taken over.
+function fromCopy(x) {
+  if (!good(x) || x.mode === 'ruth') throw 0
+  const exercises = x.exercises.map(e => { const k = EXERCISES.find(k => k.key === e.key); if (!k || !/^[\w-]{1,60}$/.test(e.id)) throw 0; return { key: k.key, name: k.name, id: e.id } })
+  const own = x.own && +x.own.w > 0 ? { id: 'own', name: String(x.own.name).slice(0, 40), w: +x.own.w, two: !!x.own.two } : null
+  const home = Object.fromEntries(Object.entries(x.home || {}).filter(([k, v]) => /^\w{1,12}$/.test(k) && !isNaN(Date.parse(v))))
+  return { ...x, exercises, own, home, arm: ['left', 'right', 'both'].includes(x.arm) ? x.arm : 'both', days: (x.days || []).filter(d => Number.isInteger(d) && d >= 0 && d < 7), goal: /^\w{1,12}$/.test(x.goal) ? x.goal : null, last: null, undo: null, kept: (Array.isArray(x.kept) ? x.kept : []).filter(k => !isNaN(Date.parse(k.start)) && !isNaN(Date.parse(k.end)) && Object.entries(k.ex || {}).every(([id, l]) => /^[\w-]{1,60}$/.test(id) && Array.isArray(l) && l.every(x => +x.kg >= 0 && +x.reps > 0))).map(k => ({ id: 'k' + Date.parse(k.start), start: k.start, end: k.end, ex: k.ex })) }
+}
+
+/* ---------- What happens ---------- */
+// The page answers at once. If Hevy refuses, the old weights come back and the page says so.
+async function change(n, last) {
+  if (busy) return
+  const old = s; trouble = ''; ui.pick = null; ui.after = null; const { undo, ...before } = structuredClone(s)
+  s = { ...n, last: { ...last, at: iso() }, undo: before }; busy = !isRuth(); draw(); $('.said')?.focus({ preventScroll: true }); reveal()
+  if (!busy) return
+  try { s = await toHevy(s); keep() } catch (e) { s = old; failed(e); trouble += ' The weights were not changed.' }
+  busy = false; draw()
+}
 function answer(kind, suspects = []) {
-  const r = decide(s, all(), kind, suspects, now()), up = r.changes.filter(c => c.to > c.from && !c.wasSkip), down = r.changes.filter(c => c.to < c.from || (c.skip && !c.wasSkip))
-  const list = a => a.map(c => c.name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1'), next = you('Your next workout', "Ruth's next workout")
-  const said = up.length ? `${next} is ${W(s.step)} heavier${up.length < r.changes.filter(c => !c.skip).length ? ` for ${list(up)}` : ''}.`
-    : down.length ? `${next} is lighter${down.length < r.changes.length ? ` for ${list(down)}` : ''}.` : 'The weights stay the same.'
-  change(r.state, said, r.changes)
+  const r = decide(s, all(), kind, suspects, now()), changed = r.changes.filter(c => c.to !== c.from || c.skip !== c.wasSkip)
+  const up = changed.filter(c => c.to > c.from || (c.wasSkip && !c.skip)), down = changed.filter(c => !up.includes(c)), which = l => (l.length < r.changes.length ? `${Cap(names(l.map(c => c.name.toLowerCase())))} ${l.length > 1 ? 'get' : 'gets'}` : you('Your next workout gets', "Ruth's next workout gets"))
+  const said = up.length ? `${which(up)} ${small()} heavier.` : down.length ? `${which(down)} lighter.` : 'The weights stay the same.'
+  change(r.state, { said, changes: r.changes })
 }
+function undo() { const o = s.undo; if (o) change({ ...o, routine: s.routine }, { said: 'The old weights are back.', changes: [] }).then(() => { s.undo = null; keep(); draw() }) }
 function rest(lighter) {
-  if (!lighter) { s = { ...s, rested: new Date(now()).toISOString(), last: null }; keep(); return draw() }
-  const r = afterBreak(s, all(), now()); change(r.state, `${you('Your', "Ruth's")} next workout is lighter.`, r.changes)
-}
-// Only for Ruth and for people who are trying the app: time passes, and the workouts are made up.
-function pass(n) {
-  const t = now(); if (n === 7) { const a = session(s, t + 2 * DAY), b = session(s, t + 5 * DAY); sessions = [...sessions, a, b] }
-  s = { ...s, ahead: (s.ahead || 0) + n + .001, last: null, undo: null, made: isRuth() ? undefined : sessions.slice(-40) }; keep(); draw(); toToday()
+  if (!lighter) { s = { ...s, rested: iso(), last: null }; keep(); return draw() }
+  const r = afterBreak(s, all(), now()); change(r.state, { said: `${you('Your', "Ruth's")} next workout is lighter.`, changes: r.changes })
 }
 
-function view() {
-  const x = all(), last = lastSession(s, x), asked = s.checks.at(-1), off = weeksOff(s, x, now()), openDays = s.open ? Math.floor(days(s.open, now())) : 0
-  const act = [], put = h => act.push(h), hevy = '<a class="button" href="https://hevy.com/routines" target="_blank" rel="noopener">Open Hevy</a>', week = `<button class="main" data-do="week">${you('Skip a week', 'Next week')}</button>`
-  if (trouble) put(`<p class="stop" role="alert">${esc(trouble)}</p>`)
-  if (s.stopped) return put(`<div class="stop"><p class="ask">Stop training and call a doctor today.</p><p>A fever or hot, red skin can mean cellulitis, an infection that needs antibiotics. <a href="https://www.nhs.uk/conditions/lymphoedema/" target="_blank" rel="noopener">The NHS explains it here</a>.</p><div class="row noprint"><button data-do="cleared">A doctor said I can train again</button></div></div>`), act.join('')
-  if (openDays >= 7) put(`<div class="stop"><p class="ask">Call ${you('your', "Ruth's")} lymphedema therapist.</p><p>The arm has been worse since ${date(s.open)}. In the trial, a therapist checked every change that lasted a week.</p></div>`)
-  if (ui.pick) put(`<p class="ask">Which exercises might have done it?</p><p>These get lighter, and the others stay the same.</p><div class="row">${s.exercises.filter(e => !s.plan[e.key].skip).map(e => `<button data-pick="${e.key}" aria-pressed="${ui.pick.includes(e.key)}">${e.name}</button>`).join('')}</div><div class="row next"><button class="main" data-do="worse" ${ui.pick.length ? '' : 'disabled'}>Make them lighter</button><button data-do="unsure">Not sure, make all lighter</button><button class="plain" data-do="back">Back</button></div>`)
-  else if (s.last) {
-    put(`<p class="said" tabindex="-1">${esc(s.last.said)}</p>`)
-    if (s.missing?.length) put(`<p class="note">${s.exercises.filter(e => s.missing.includes(e.id)).map(e => e.name).join(' and ')} is no longer in your Hevy routine, so Armwise left it out.</p>`)
-    put(`<div class="row noprint">${s.mode === 'me' ? hevy : week}${s.undo ? '<button data-do="undo">Undo</button>' : ''}</div>`)
-  }
-  else if (off) put(`<p class="ask">${you('You', 'Ruth')} last trained ${Math.floor(days(last ? last.start : s.started, now()))} days ago.</p><p>The trial doesn't say what to do after a break. Armwise suggests ${W(s.step * off)} less.</p><div class="row"><button class="main" data-do="lighter">Go lighter</button><button data-do="same">Keep the weights</button></div>`)
-  else if (last && (!asked || new Date(last.start) > new Date(asked.at))) put(`<p class="ask">How has ${you('your', "Ruth's")} arm been since ${when(last.start)} workout?</p><p>Worse means heavier, tighter, more swollen or more aching than usual.</p><div class="row"><button class="main" data-do="calm">Calm</button><button data-do="pick">Worse</button></div>`)
-  else if (s.open) put(`<p class="ask">Is ${you('your', "Ruth's")} arm calm again?</p><div class="row"><button class="main" data-do="calm">Yes</button><button data-do="pick">No, still worse</button></div>`)
-  else put(`<p class="ask">${you('Your next workout is in Hevy.', "Ruth's next workout is ready.")}</p>${s.mode === 'me' ? '<p>Come back after you have trained.</p>' : ''}<div class="row">${s.mode === 'me' ? hevy.replace('"button"', '"button main"') + '<button data-do="look">I have trained</button>' : week}</div>`)
-  const more = []
-  if (!ui.pick) {
-    if (s.mode === 'me' && !s.open && (s.last || !last || (asked && new Date(last.start) <= new Date(asked.at)))) more.push('<button class="plain" data-do="pick">My arm feels worse</button>')
-    if (s.mode !== 'me' && !off) more.push(`<button class="plain" data-do="weeks">${you('Skip two weeks', 'Ruth takes two weeks off')}</button>`)
-    more.push(`<button class="plain" data-do="stop">${you('I have a fever or hot, red skin', 'Ruth has a fever or hot, red skin')}</button>`)
-  }
-  if (more.length) put(`<div class="row more noprint">${more.join('')}</div>`)
-  return act.join('')
+/* The workout */
+const half = () => (isRuth() ? 'armwise:half' : 'armwise:half:' + me.id)
+const unfinished = () => { try { const x = JSON.parse(sessionStorage.getItem(half()) || localStorage.getItem(half())); return x && days(x.start, Date.now()) < .25 && x.plan === planKey() ? x : null } catch { return null } }
+const planKey = () => on().map(e => e.key + s.plan[e.key].w).join()
+function start() {
+  if (busy) return
+  const sets = setsFor(s, now()), list = on().map(e => ({ key: e.key, name: e.name, w: s.plan[e.key].w, sets })); if (!list.length) return
+  const box = isRuth() ? sessionStorage : localStorage
+  play({
+    list, unit: s.unit, who: isRuth() ? 'Ruth' : '', say: w => W(w), example: !isMe(), saved: unfinished(),
+    keep: g => { try { g ? box.setItem(half(), JSON.stringify({ ...g, plan: planKey() })) : box.removeItem(half()) } catch {} },
+    leave: hurt => { if (hurt?.length) { s = { ...s, last: null, undo: null }; ui.after = null; ui.pick = hurt.filter(k => !s.plan[k].skip) } draw() }, end: done, closed: () => { if (page() !== 'today') location.hash = '#today'; else reveal() },
+  })
 }
-const lower = n => n.replace(/^(A|The|Her|His|My|Your|Our) /, m => m.toLowerCase())
-function plan() {
-  if (s.stopped) return ''
-  const ch = s.last?.changes?.length ? Object.fromEntries(s.last.changes.map(c => [c.key, c])) : {}, whys = s.exercises.map(e => ch[e.key]?.why || ''), same = whys.every(w => w === whys[0]) // one reason for all is said once
-  return `<h2>${you('Your next workout', "Ruth's next workout")}</h2><p class="small soft">${setsFor(s, now())} sets of 10.${same && whys[0] ? ' ' + esc(whys[0]) : ''}</p><table><tbody>${s.exercises.map((e, i) => { const p = s.plan[e.key], c = ch[e.key], moved = c && (c.from !== p.w || c.skip !== c.wasSkip), why = same ? '' : whys[i] || (p.skip ? 'Skipped until the arm is calm.' : '')
-    return `<tr><td>${e.name}${why ? `<span class="why">${esc(why)}</span>` : ''}</td><td class="end">${p.skip ? '<span class="w">skip</span>' : `${moved && c.from !== p.w ? `<span class="was">${W(c.from)}</span>` : ''}<span class="w ${moved ? 'new' : ''}">${W(p.w)}</span>`}</td></tr>` }).join('')}</tbody></table>${isRuth() ? '' : `${s.last?.changes?.length ? '<p class="small soft">If Hevy still shows the old weights, open your list of routines there.</p>' : ''}<p class="small soft">The women in the trial wore a fitted sleeve while they lifted. Ask your therapist about yours.</p>`}`
+async function done(r) {
+  const items = Object.fromEntries(Object.entries(r.done).filter(([, l]) => l.length))
+  ui.after = { ...r, done: items, state: isMe() ? 'saving' : 'local' }; s = { ...s, last: null, undo: null }; ui.pick = r.hurt.length ? r.hurt.filter(k => !s.plan[k].skip) : null
+  const x = session({ ...s, exercises: s.exercises.filter(e => items[e.key]) }, isMe() ? new Date(r.start) : now(), items)
+  if (isMe()) s.kept = [...(s.kept || []), { ...x, made: undefined, end: r.end }]; else made = [...made, x]
+  keep(); draw(); if (isMe()) await saveWorkout()
 }
-const TICK = '<svg class="tickmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l6 6L21 6"/></svg>'
-function things() {
-  const b = best(s), n = w => +w.toFixed(s.unit === 'kg' ? 2 : 1)
-  return `<h2>${you('Things you stopped lifting', 'Things Ruth stopped lifting')}</h2><ul class="things">${sorted().map(t => { const r = t.done ? 1 : reach(s, t), wait = s.open || s.stopped, each = t.two ? ' in each arm' : ''
-    const sub = t.done ? `<p>Lifted on ${date(t.done)}</p>` : r < 1 ? `<p>${n(b?.w || 0)} of about ${n(need(t))} ${s.unit}${each}</p>` : wait ? `<p>Wait until ${you('your', 'her')} arm is calm.</p>` : `<p>About ${W(n(need(t)))}${each}. ${you('You have', 'She has')} trained with that.</p><button class="noprint" data-lift="${esc(t.id)}">${you('I', 'She')} lifted it</button>`
-    return `<li${ui.just === t.id ? ' class="just"' : ''}><span class="thing" data-id="${esc(t.id)}" data-f="${Math.round(r * 100)}">${esc(t.name)}</span>${t.done ? TICK : ''}${sub}</li>` }).join('') || '<li><p>Nothing here yet. Add things in <a href="#setup">your settings</a>.</p></li>'}</ul>`
+async function sendWorkout(k, again) {
+  k.busy = true
+  try { await api('workout', { start: k.start, end: k.end, again, items: Object.entries(k.ex).map(([id, sets]) => ({ id, sets: sets.map(x => ({ kg: x.kg, reps: x.reps })) })) }) }
+  catch (e) { if (e.code === 'permission') { k.refused = true; k.busy = false; keep() } throw e } finally { k.busy = false }
 }
-// Things she lifted before today move to the end.
-const sorted = () => { const old = t => t.done && days(t.done, now()) >= 1; return [...s.things.filter(t => !old(t)), ...s.things.filter(old)] }
-const seen = {}
-function fill() { document.querySelectorAll('.thing').forEach(e => { const k = s.mode + e.dataset.id, to = e.dataset.f + '%'; e.style.setProperty('--f', (seen[k] ?? 0) + '%'); requestAnimationFrame(() => requestAnimationFrame(() => { e.style.setProperty('--f', to); seen[k] = e.dataset.f })) }) }
+async function saveWorkout(again = false) {
+  const a = ui.after; if (!a) return; a.state = 'saving'; draw()
+  const k = (isMe() && s.kept?.find(k => k.start === new Date(a.start).toISOString())) || { start: a.start, end: a.end, ex: Object.fromEntries(s.exercises.filter(e => a.done[e.key]).map(e => [e.id, a.done[e.key].map(x => ({ kg: toKg(x.w, s.unit), reps: x.reps }))])) }
+  try { await sendWorkout(k, again); a.state = 'saved'; if (isMe()) await refresh() }
+  catch (e) { a.state = 'failed'; a.why = e.message; a.code = e.code }
+  draw()
+}
+// Only for Ruth and in the test mode: time passes, and the workouts in between are made up.
+function pass(kind) {
+  const t = now()
+  if (kind === 'day') s = { ...s, ahead: (s.ahead || 0) + 1.01 }
+  if (kind === 'week') { const x = session(s, t + 2 * DAY); made = [...made, x]; s = { ...s, ahead: (s.ahead || 0) + 6, checks: [...s.checks, { at: iso(t + 3 * DAY), answer: 'calm', suspects: [], session: x.id }] } }
+  if (kind === 'weeks') s = { ...s, ahead: (s.ahead || 0) + 15 }
+  s = { ...s, last: null, undo: null }; ui.after = null; keep(); draw(); reveal()
+}
 
-function top() {
-  if (me?.connected && !isRuth()) return s.mode === 'try' ? '<p class="note mode">You\'re in test mode. The workouts are made up, but your Hevy routine really changes. <a href="#setup">Set it up for yourself</a></p>' : ''
-  return `<section class="hero"><h1>Your next weight in Hevy after breast cancer</h1><div>${ui.flash ? `<p class="note">${esc(ui.flash)}</p>` : ''}<p>After a workout, you say how your arm feels. If it stayed calm for two good sessions, your weights go up by half a pound. The plan comes from <a href="/plan.html">a trial of 141 women with lymphedema</a>.</p><a class="button main" href="${me?.connected ? '#setup' : '/api/login'}">${me?.connected ? 'Set up my workout' : 'Connect Hevy'}</a></div></section><p class="demo"><b>Try it with Ruth.</b> She's made up.</p>`
+/* ---------- The card: one thing at a time ---------- */
+const button = (act, text, cls = '') => `<button class="${cls}" data-do="${act}" ${busy ? 'disabled' : ''}>${text}</button>`
+const connect = text => `<a class="button main" href="/api/login">${text}</a>`
+function weights(changes) {
+  const list = s.exercises, same = list.every(e => s.plan[e.key].w === s.plan[list[0].key].w && !s.plan[e.key].skip), c = Object.fromEntries((changes || []).map(c => [c.key, c]))
+  if (same) { const first = c[list[0].key], old = first && first.from !== first.to && list.every(e => c[e.key]?.from === first.from) ? first.from : null; return `<p class="big">${old !== null ? `<s>${W(old)}</s>` : ''}<b class="${old !== null ? 'new' : ''}">${W(s.plan[list[0].key].w)}</b></p><p class="soft">${Cap(names(list.map(e => e.name.toLowerCase())))}, ${setsFor(s, now())} sets of 10 each</p>` }
+  return `<table class="plan"><tbody>${list.map(e => { const p = s.plan[e.key], x = c[e.key], moved = x && (x.from !== x.to || x.skip !== x.wasSkip); return `<tr><td>${e.name}</td><td>${moved && x.from !== x.to ? `<s>${W(x.from)}</s>` : ''}<b class="${moved ? 'new' : ''}">${p.skip ? 'left out' : W(p.w)}</b></td></tr>` }).join('')}</tbody></table><p class="soft">${setsFor(s, now())} sets of 10 each</p>`
 }
-// Only a part whose content changed is replaced, so the rest of the page stays still.
-const shown = new WeakMap()
-function put(q, html) { const e = $(q); if (shown.get(e) === html) return; shown.set(e, html); e.innerHTML = html }
-function todayPage() {
-  if (!$('.today')) main.innerHTML = '<div id="top"></div><div class="today"><section class="a" aria-live="polite"></section><section class="s"></section><section class="p"></section></div>'
-  put('#top', top()); put('.a', view()); put('.s', things()); put('.p', plan())
+const minutes = () => Math.round(on().length * setsFor(s, now()) * (REP * 10 / 1000 + 63) / 60 / 5) * 5
+function card() {
+  const last = lastSession(s, all()), asked = s.checks.at(-1), off = weeksOff(s, all(), now()), open = s.open ? days(s.open, now()) : 0, hers = you('your', "Ruth's"), a = ui.after
+  const bad = trouble ? `<p class="alert" role="alert">${esc(trouble)}${ui.again ? ' <a href="/api/login">Connect Hevy</a>' : ''}</p>` : ''
+  const fever = button('stop', you('I have a fever or hot, red skin', 'What if she gets a fever or hot, red skin?'), 'plain')
+  if (s.stopped) return `<div class="halt"><h2>Stop training and call a doctor today.</h2><p>A fever or hot, red skin can mean cellulitis, an infection that needs antibiotics. <a href="https://www.nhs.uk/conditions/lymphoedema/" target="_blank" rel="noopener">Read about it at the NHS</a>.</p><div class="row">${button('cleared', 'A doctor said I can train again')}</div></div>`
+  const call = open >= 7 ? `<p class="alert">The arm has been worse since ${date(s.open)}. Please call ${you('your', 'the')} lymphedema therapist.</p>` : ''
+  if (ui.pick) return bad + `<h2>Which exercise might have done it?</h2><p>It gets lighter next time. The others stay the same.</p><div class="row chips">${on().map(e => `<button data-pick="${e.key}" aria-pressed="${ui.pick.includes(e.key)}">${e.name}</button>`).join('')}</div><div class="row">${button('worse', ui.pick.length ? 'Make it lighter' : "I can't tell, make all lighter", 'main')}${button('back', 'Back', 'plain')}</div>`
+  if (a) {
+    const t = a.equal, sum = t.name ? `${you('You', 'Ruth')} lifted the weight of ${t.name} ${t.times} times.` : 'The workout is done.'
+    const how = { saving: 'Saving it in Hevy.', saved: 'It is saved in Hevy.', failed: a.code === 'permission' ? `Hevy does not let Armwise save workouts yet, so it is kept ${isMe() ? 'in this browser and counts for your plan' : 'only here'}.` : `It is not in Hevy yet. ${esc(a.why)}${isMe() ? ' Armwise keeps it and tries again.' : ''}`, local: '' }[a.state]
+    return bad + `<h2 class="said" tabindex="-1">${sum}</h2><p class="${a.state === 'failed' && a.code !== 'permission' ? 'alert' : ''}">${how}${isMe() && (a.state !== 'failed' || a.code === 'permission') ? ' An arm can take a day to react, so tell Armwise tomorrow how it feels.' : ''}</p><div class="row">${a.state !== 'failed' || a.code === 'permission' ? '' : a.code === 'signed-out' ? connect('Connect Hevy') : button('resave', 'Save it again', 'main')}${isMe() ? button('sooner', 'Tell Armwise now', 'plain') : button('day', 'Go to the next day', 'main')}${s.mode === 'try' && a.state === 'local' ? button('resave', 'Save it in my Hevy too') : ''}</div>`
+  }
+  if (s.last) {
+    const why = [...new Set((s.last.changes || []).map(c => c.why).filter(Boolean))], saved = isRuth() ? '' : `<span class="save ${busy ? '' : 'ok'}">${busy ? 'Saving in Hevy' : 'Saved in Hevy'}</span>`
+    const miss = s.missing?.length ? `<p class="alert">${names(s.exercises.filter(e => s.missing.includes(e.id)).map(e => e.name))} is no longer in your Hevy routine, so it was left out.</p>` : ''
+    return bad + call + `<h2 class="said" tabindex="-1">${esc(s.last.said)}</h2>${weights(s.last.changes)}${why.length === 1 ? `<p class="soft">${why[0]}</p>` : ''}${miss}<div class="row">${isMe() ? button('fine', 'Good', 'main') : button('week', 'Go to the next week', 'main')}${s.undo ? button('undo', 'Undo') : ''}${saved}</div>`
+  }
+  if (off) return bad + `<h2>${you('You last trained', 'Ruth last trained')} ${Math.floor(days(last ? last.start : s.started, now()))} days ago.</h2><p>After a break it makes sense to start a bit lighter. This would be ${W(s.step * off)} less.</p><div class="row">${button('lighter', 'Start lighter', 'main')}${button('same', 'Keep the weights')}</div>`
+  if (last && (!asked || new Date(last.start) > new Date(asked.at)) && (!isMe() || ui.sooner || days(last.start, now()) > .5)) return bad + call + `<h2>How has ${hers} arm been since the last workout?</h2><p>Worse means heavier, tighter, more swollen or more painful than usual.</p><div class="row two">${button('calm', 'Same as usual', 'main')}${button('pick', 'Worse')}</div>`
+  if (last && isMe() && (!asked || new Date(last.start) > new Date(asked.at))) return bad + `<h2>Workout done.</h2><p>An arm can take a day to react. Come back tomorrow and say how it feels.</p><div class="row">${button('sooner', 'Tell Armwise now')}</div>`
+  if (s.open && !ui.go) return bad + call + `<h2>Is ${hers} arm back to usual?</h2><div class="row two">${button('calm', 'Yes', 'main')}${button('pick', 'No')}</div><div class="row more">${button('go', 'Do the lighter workout', 'plain')}${fever}</div>`
+  const day = nextDay(s, all(), now()), later = isMe() && day > new Date(now()), half = unfinished()
+  const more = isMe() ? `${button('pick', 'My arm feels worse', 'plain')}${fever}<a class="plain" href="https://hevy.com/routines" target="_blank" rel="noopener">Open it in Hevy</a>` : `<details><summary>What if something goes wrong?</summary><div class="row">${button('weeks', you('Skip two weeks', 'She takes two weeks off'), 'plain')}${fever}</div></details>`
+  if (later && !half) return bad + `<h2>Next workout: ${weekday(day)}</h2>${weights()}<div class="row">${button('start', 'Do it today instead')}</div><div class="row more">${more}</div>`
+  return bad + `<h2>${you("Today's workout", "Ruth's workout for today")}</h2>${weights()}<div class="row">${button('start', half ? 'Carry on with the workout' : 'Start the workout', 'main')}<span class="soft">about ${minutes()} minutes</span></div><div class="row more">${more}</div>`
+}
+
+/* What the weight means at home */
+const shelfList = () => [...THINGS.filter(t => !t.rare), ...(s.own ? [s.own] : [])].sort((a, b) => perArm(a, s.unit) - perArm(b, s.unit))
+const label = t => (t.id === 'child' && isRuth() ? 'her grandson' : t.name)
+function shelf() {
+  const b = best(s), list = shelfList(), got = list.filter(t => perArm(t, s.unit) <= b + 1e-6), top = got.at(-1), next = list[got.length]
+  return `<h2>${b ? `${you('Your', "Ruth's")} arm has been fine with ${W(b)}` : `${you('Your', "Ruth's")} way up`}</h2><ul class="things">${list.map(t => {
+    const w = perArm(t, s.unit), k = Math.min(1, b / w), has = k >= 1 - 1e-6, home = s.home[t.id]
+    const sub = `${+w.toFixed(1)} ${s.unit}${t.two ? ' each arm' : ''}`
+    return `<li class="${has ? 'has' : ''} ${t === next ? 'next' : ''}" data-thing="${t.id}"><span class="pic" style="--k:${Math.round(k * 100)}%">${art(t.id)}</span><b>${esc(Cap(label(t)))}</b><span class="soft">${sub}</span>${s.goal === t.id ? '<span class="goal">Goal</span>' : ''}${home ? '<span class="soft">Lifted at home</span>' : t === top && !s.open ? `<button class="tiny" data-home="${t.id}">Lifted at home?</button>` : ''}</li>`
+  }).join('')}</ul>`
+}
+
+/* ---------- Pages ---------- */
+const evidence = () => `<section class="why"><div><h2>Why so slowly?</h2><p>For years women were told to protect the arm. In a trial with 141 women who had lasting swelling, half of them lifted weights this way for a year. Fewer of them had a flare-up.</p><p><a href="/plan.html">The plan and its sources</a></p></div><div class="bars"><h3>Women who had a flare-up in that year</h3><p><span style="--w:14"></span><b>14%</b> of the women who lifted</p><p><span class="grey" style="--w:29"></span><b>29%</b> of the women who didn't</p></div></section>`
+const hero = () => `<section class="hero"><div><h1>How much can you lift after breast cancer?</h1>${ui.flash ? `<p class="alert">${esc(ui.flash)}</p>` : ''}<p>Treatment can leave an arm swollen, sometimes for good, and then even a kettle feels like a risk. Armwise starts you at one pound and does the workout with you. The weight goes up by half a pound, and only while your arm feels the same as usual.</p><div class="row">${button('start', 'Try a workout', 'main')}<a class="button" href="${me?.connected ? '#setup' : '/api/login'}">${me?.connected ? 'Set up my own' : 'Connect Hevy'}</a></div></div><div class="live" aria-hidden="true">${figure('curl')}</div></section>`
+function today() {
+  if (!$('.today')) main.innerHTML = '<div id="top"></div><div class="today"><section class="card" aria-live="polite"><div class="in"></div></section><section class="shelf"></section></div><div id="end"></div>'
+  put('#top', isRuth() ? hero() + '<p class="lead"><b>Example: Ruth.</b> She is made up. Eleven weeks ago she started at 1 lb.</p>' : s.mode === 'try' ? '<p class="lead"><b>Test mode.</b> The time jumps are made up, and the weights in your Hevy routine really change. <a href="#setup">Set it up for yourself</a></p>' : '')
+  put('.card .in', card(), true); put('.shelf', shelf()); put('#end', isRuth() ? evidence() : '')
 }
 function chart(e) {
-  const pts = s.log.map(l => ({ t: +new Date(l.at), w: l.plan[e.key] ?? null })), t0 = pts[0].t, t1 = Math.max(now(), t0 + 7 * DAY), top = Math.max(...pts.map(p => p.w || 0), s.step), X = t => 4 + 250 * (t - t0) / (t1 - t0), Y = w => 84 - 62 * (w || 0) / top
-  let d = ''; pts.forEach((p, i) => { d += i ? `H${X(p.t).toFixed(1)}V${Y(p.w).toFixed(1)}` : `M${X(p.t)} ${Y(p.w)}` }); d += `H${X(t1)}`
-  const bad = s.checks.filter(c => c.answer === 'worse' && (!c.suspects.length || c.suspects.includes(e.key)))
-  return `<div><svg class="chart" viewBox="0 0 260 104" role="img" aria-label="${e.name}: from ${W(pts[0].w || 0)} to ${W(s.plan[e.key].w)}"><text class="n" x="4" y="12">${e.name}, ${s.plan[e.key].skip ? 'skipped' : W(s.plan[e.key].w)}</text><line x1="4" x2="254" y1="84" y2="84" stroke="#d9d8de"/><path d="${d}" fill="none" stroke="#17161a" stroke-width="3"/>${bad.map(c => `<circle cx="${X(+new Date(c.at))}" cy="84" r="6" fill="#a3230f"/>`).join('')}<text x="4" y="102">${date(t0)}</text><text x="254" y="102" text-anchor="end">${date(t1)}</text></svg></div>`
+  const pts = s.log.map(l => ({ t: +new Date(l.at), w: l.plan[e.key] ?? null })), t0 = pts[0].t, t1 = Math.max(now(), t0 + 7 * DAY), high = Math.max(...pts.map(p => p.w || 0), s.step), X = t => 4 + 250 * (t - t0) / (t1 - t0), Y = w => 84 - 62 * (w || 0) / high
+  const d = pts.map((p, i) => (i ? `H${X(p.t).toFixed(1)}V${Y(p.w).toFixed(1)}` : `M${X(p.t)} ${Y(p.w)}`)).join('') + `H${X(t1)}`
+  const bad = s.checks.filter(c => c.answer === 'worse' && (!c.suspects.length || c.suspects.includes(e.key))), p = s.plan[e.key]
+  return `<div><h3>${e.name}, ${p.skip ? 'left out' : W(p.w)}</h3><svg class="chart" viewBox="0 0 260 104" role="img" aria-label="${e.name}: from ${W(pts[0].w || 0)} to ${W(p.w)}"><path class="under" d="${d}V84H4Z"/><path class="over" d="${d}"/>${bad.map(c => `<circle cx="${X(+new Date(c.at))}" cy="84" r="6"/>`).join('')}<text x="4" y="102">${date(t0)}</text><text x="254" y="102" text-anchor="end">${date(t1)}</text></svg></div>`
 }
-function recordPage() {
-  const list = isRuth() ? s.sizes : sizes, side = s.arm === 'right' ? 'right' : 'left', bad = s.checks.filter(c => c.answer === 'worse').length, grown = list.length > 1 && s.arm !== 'both' ? armChange(list[0], list.at(-1), side).filter(x => x.check) : []
-  const f = v => (v ? v.toFixed(1) : '')
-  return `<div class="record"><div class="head"><h1>${you('Arm record', "Ruth's arm record")}</h1><button class="main noprint" data-do="print">Print for ${you('my', 'her')} therapist</button></div>
-  ${isRuth() ? '<p class="soft">Ruth and her numbers are made up.</p>' : ''}<dl class="facts"><div><dt>Dates</dt><dd>${date(s.started)} to ${date(now())}</dd></div><div><dt>Treated arm</dt><dd>${s.arm === 'both' ? 'Both' : side === 'left' ? 'Left' : 'Right'}</dd></div><div><dt>Arm was worse</dt><dd>${bad} of ${s.checks.length} ${s.checks.length === 1 ? 'time' : 'times'}</dd></div></dl>
-  <section><h2>Weights</h2><div class="multi five">${s.exercises.map(chart).join('')}</div>${bad ? '<p class="small soft" style="margin-top:10px">A red dot marks a day when the arm was worse.</p>' : ''}</section>
-  <section><h2>Arm size in cm</h2>${grown.length ? `<p class="stop">The ${side} arm measures ${Math.round(grown[0].arm * 100)}% more than the first time, and the other arm didn't grow with it. In the trial, a 5% rise was a reason to see a lymphedema therapist.</p>` : ''}${list.length ? `<table><thead><tr><th>Date</th><th>Left upper arm</th><th>Right upper arm</th><th>Left forearm</th><th>Right forearm</th></tr></thead><tbody>${list.map(m => `<tr><td>${date(m.date)}</td><td>${f(m.left_bicep_cm)}</td><td>${f(m.right_bicep_cm)}</td><td>${f(m.left_forearm_cm)}</td><td>${f(m.right_forearm_cm)}</td></tr>`).join('')}</tbody></table>` : '<p>No sizes yet. The trial measured both arms once a month.</p>'}
-  ${isRuth() ? '' : `<form id="size" class="noprint" style="margin-top:22px"><h3>Add today's sizes</h3><p>Use a soft tape, and measure at the same places every time.</p><div class="grid">${[['left_bicep_cm', 'Left upper arm, cm'], ['right_bicep_cm', 'Right upper arm, cm'], ['left_forearm_cm', 'Left forearm, cm'], ['right_forearm_cm', 'Right forearm, cm']].map(([k, t]) => `<label>${t}<input type="number" name="${k}" min="10" max="90" step="0.1" inputmode="decimal"></label>`).join('')}</div><label class="tick"><input type="checkbox" name="consent"><span>I agree that Armwise saves these sizes, which are health data, in my Hevy body measurements.</span></label><button>Save in Hevy</button></form>`}</section>
-  <section class="printonly"><p>Rule: up by ${W(s.step)} after two sessions with every set of ten, a week at the same weight and a calm arm. Lighter or skipped when the arm gets worse. Source: PAL trial, PMC2730488 and PMC5738921.</p></section>
-  ${isRuth() ? '' : `<section class="noprint"><h2>Your data</h2><p>Your answers about your arm are only in this browser. Save a copy before you change phones.</p><div class="row"><button data-do="copy">Save a copy</button><button data-do="open">Open a copy</button><button class="plain" data-do="forget">Delete my answers and disconnect</button></div><input type="file" id="file" accept="application/json" hidden></section>`}</div>`
+const ARM = '<svg class="where-to" viewBox="0 0 300 96" role="img" aria-label="An arm with a tape around the upper arm and around the forearm"><path d="M4 26C60 14 104 22 142 32c44 6 90 8 128 12 14 2 22 6 22 12s-8 10-22 10c-40 2-84 6-128 14C104 88 60 90 4 82Z" fill="#cfced6"/><path d="M84 17c8 20 8 50 0 71M206 38c5 12 5 24 0 36" fill="none" stroke="#17161a" stroke-width="7"/><path d="M146 6v14M146 6h0" stroke="#5b5963" stroke-width="3"/><text x="154" y="16">elbow</text></svg>'
+const FIELDS = [['left_bicep_cm', 'Left upper arm'], ['right_bicep_cm', 'Right upper arm'], ['left_forearm_cm', 'Left forearm'], ['right_forearm_cm', 'Right forearm']]
+function record() {
+  const list = isRuth() ? s.sizes : sizes, side = s.arm === 'right' ? 'right' : 'left', worse = s.checks.filter(c => c.answer === 'worse'), num = v => (v ? v.toFixed(1) : '')
+  const grown = list.length > 1 && s.arm !== 'both' ? armChange(list[0], list.at(-1), side).filter(x => x.check) : []
+  const done = all().filter(x => new Date(x.start) >= new Date(s.started) && s.exercises.some(e => x.ex[e.id]?.length)).length
+  return `<div class="record"><div class="head"><h1>${you('Your progress', "Ruth's progress")}</h1><button class="main noprint" data-do="print">Print for ${you('my', 'her')} therapist</button></div>
+  <dl class="facts"><div><dt>Since</dt><dd>${date(s.started)}</dd></div><div><dt>Workouts</dt><dd>${done}</dd></div><div><dt>Treated arm</dt><dd>${Cap(s.arm)}</dd></div><div><dt>Arm got worse</dt><dd>${worse.length ? names(worse.map(c => date(c.at))) : 'Never'}</dd></div></dl>
+  <section><h2>Weights</h2>${done ? `<div class="multi">${s.exercises.map(chart).join('')}</div>` : '<p>They show up here after your first workout.</p>'}${worse.length ? '<p class="soft">A red dot is a day when the arm was worse.</p>' : ''}</section>
+  <section><h2>Arm size in cm</h2>${grown.length ? `<p class="alert">The ${side} arm measures ${Math.round(grown[0].arm * 100)}% more than the first time, and the other arm didn't grow with it. In the trial, a rise of 5% was a reason to see a lymphedema therapist.</p>` : ''}${list.length ? `<div class="wide"><table><thead><tr><th>Date</th>${FIELDS.map(f => `<th>${f[1]}</th>`).join('')}</tr></thead><tbody>${list.map(m => `<tr><td>${date(m.date)}</td>${FIELDS.map(f => `<td>${num(m[f[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p>Nothing measured yet.</p>'}
+  ${isRuth() ? '' : `<form id="size" class="noprint"><h3>Measure once a month</h3><div class="measure">${ARM}<p>Put a soft tape around both arms at the same two places every time, for example 10 cm above and 10 cm below the elbow.</p></div><div class="grid">${FIELDS.map(([k, t]) => `<label>${t}<input type="number" name="${k}" min="10" max="90" step="0.1" inputmode="decimal"></label>`).join('')}</div><label class="tick"><input type="checkbox" name="consent"><span>Armwise may save these sizes, which are health data, in my Hevy body measurements.</span></label><button>Save in Hevy</button></form>`}</section>
+  <p class="printonly">Rule: up by ${W(s.step)} after two workouts with every set of ten, one week at the same weight, and an arm that feels as usual. Lighter or left out when the arm gets worse. Source: PAL trial, PMC2730488 and PMC5738921.${isRuth() ? ' Ruth and her numbers are made up.' : ''}</p></div>`
 }
 
-function startDraft() {
-  const old = isRuth() ? null : s
-  draft = old ? { ok: old.mode === 'try' ? '' : 'yes', arm: old.arm, unit: old.unit, w: Object.fromEntries(old.exercises.map(e => [e.key, old.plan[e.key].w])), on: old.exercises.map(e => e.key), things: old.things.map(t => ({ ...t, on: true })), edit: old.mode === 'me' } : { ok: '', arm: '', unit: /^en-(US|GB)/.test(navigator.language) ? 'lb' : 'kg', w: {}, on: EXERCISES.map(e => e.key), things: THINGS.map(t => ({ ...t, w: null, on: false })) }
-}
-const tw = t => (t.w && typeof t.w !== 'object' ? t.w : THINGS.find(x => x.id === t.id)?.w[draft.unit] || 1), sw = k => draft.w[k] ?? UNITS[draft.unit].start
+/* Setup: one question on each screen */
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const blank = () => ({ step: 'ok', ok: '', arm: '', unit: /^en-(US|GB)/.test(navigator.language) ? 'lb' : 'kg', goal: '', days: [1, 4], own: null, old: null, use: false })
+const path = () => (setup.ok === 'try' ? ['ok', 'unit'] : ['ok', 'arm', ...(setup.old ? ['old'] : ['unit']), 'goal', 'days'])
 function setupPage() {
-  if (!draft) startDraft(); const d = draft, u = UNITS[d.unit], opt = (n, v, t) => `<button type="button" data-set="${n}" data-v="${v}" aria-pressed="${d[n] === v}">${t}</button>`
-  const ready = (d.ok === 'yes' || d.ok === 'try') && d.arm && d.on.length, fold = (k, t, h) => `<details data-fold="${k}" ${ui['fold' + k] ? 'open' : ''}><summary>${t}</summary>${h}</details>`, picked = d.things.map((t, i) => [t, i]).filter(([t]) => t.on)
-  return `<div class="set"><h1>${d.edit ? 'Settings' : 'Set up your workout'}</h1>${trouble ? `<p class="stop" role="alert">${esc(trouble)}</p>` : ''}
-  ${d.edit ? '' : `<fieldset><legend>Has your doctor or therapist said you can lift weights?</legend><div class="row">${opt('ok', 'yes', 'Yes')}${opt('ok', 'no', 'Not yet')}${opt('ok', 'try', "I'm only trying the app")}</div>${d.ok === 'no' ? '<p class="note">Please ask them first. You can print <a href="/plan.html">the plan</a> and take it with you.</p>' : d.ok === 'try' ? '<p class="note">You get made-up workouts and a button that skips a week. Armwise adds one routine to your Hevy, and its weights really change.</p>' : ''}</fieldset>`}
-  <fieldset><legend>Which arm was treated?</legend><div class="row">${opt('arm', 'left', 'Left')}${opt('arm', 'right', 'Right')}${opt('arm', 'both', 'Both')}</div></fieldset>
-  <fieldset><legend>What have you stopped lifting?</legend><div class="row">${d.things.map((t, i) => `<button type="button" data-thing="${i}" aria-pressed="${!!t.on}">${esc(t.name)}</button>`).join('')}</div>
-  ${fold('t', 'Add something or change a weight', `<div class="add"><label>Name<input type="text" id="tn" maxlength="28"></label><label>Weight in ${d.unit}<input type="number" id="tv" min="0.1" max="200" step="any" inputmode="decimal"></label><button type="button" data-do="addthing">Add</button></div><label class="tick"><input type="checkbox" id="tt"><span>I lift it with both arms</span></label>${picked.length ? `<table><tbody>${picked.map(([t, i]) => `<tr><td>${esc(t.name)}${t.two ? '<span class="why">in both arms</span>' : ''}</td><td class="end"><input class="short" type="number" data-tw="${i}" min="0.1" max="200" step="any" inputmode="decimal" value="${tw(t)}" aria-label="Weight of ${esc(t.name)} in ${d.unit}"> ${d.unit}</td></tr>`).join('')}</tbody></table>` : ''}`)}</fieldset>
-  <fieldset><legend>${d.edit ? 'Weights' : 'Starting weights'}</legend>${d.edit ? '' : `<p>Every exercise starts at ${W(u.start, d.unit)}. The trial started with 1 lb or no weight.</p><div class="row">${opt('unit', 'lb', 'Pounds')}${opt('unit', 'kg', 'Kilograms')}</div>`}
-  ${fold('w', 'Change them', `<p>Only change a weight if your therapist agreed.</p><table><tbody>${EXERCISES.map(e => { const on = d.on.includes(e.key); return `<tr><td><label class="tick"><input type="checkbox" data-on="${e.key}" ${on ? 'checked' : ''}><span>${e.name}</span></label></td><td class="end">${on ? `<span class="step"><button type="button" data-w="${e.key}" data-by="-1" aria-label="${e.name} lighter">−</button><output class="w">${W(sw(e.key), d.unit)}</output><button type="button" data-w="${e.key}" data-by="1" aria-label="${e.name} heavier">+</button></span>` : ''}</td></tr>` }).join('')}</tbody></table>`)}</fieldset>
-  <div class="row"><button class="main" data-do="begin" ${ready ? '' : 'disabled'}>${d.edit ? 'Save' : 'Put this workout in Hevy'}</button>${d.edit ? '<a class="button" href="#today">Cancel</a>' : ''}${ready ? '' : '<span class="soft small">Answer the first two questions first.</span>'}</div></div>`
+  setup ||= blank(); const d = setup, i = path().indexOf(d.step), pick = (k, v, t, sub = '') => `<button class="choice" data-set="${k}" data-v="${v}" aria-pressed="${String(d[k]) === String(v)}"><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</button>`
+  const body = {
+    ok: () => `<h1>Has your doctor or therapist said you can lift weights?</h1><div class="choices">${pick('ok', 'yes', 'Yes')}${pick('ok', 'no', 'Not yet')}${pick('ok', 'try', "I'm only testing Armwise", 'For judges and the curious. It adds one routine to your Hevy.')}</div>${d.ok === 'no' ? '<p class="alert">Please ask them first. You can print <a href="/plan.html">the plan</a> and take it with you.</p>' : ''}`,
+    arm: () => `<h1>Which arm was treated?</h1><div class="choices">${pick('arm', 'left', 'Left')}${pick('arm', 'right', 'Right')}${pick('arm', 'both', 'Both')}</div>`,
+    old: () => `<h1>Your Hevy already has an Armwise workout.</h1><div class="choices">${pick('use', true, 'Carry on with it', esc(names(Object.entries(d.old).map(([k, w]) => `${EXERCISES.find(e => e.key === k).name.toLowerCase()} ${W(w, d.unit)}`))))}${pick('use', false, `Start again at ${W(UNITS[d.unit].start, d.unit)}`)}</div>`,
+    unit: () => `<h1>What do your weights say?</h1><div class="choices">${pick('unit', 'lb', 'Pounds', 'You start with 1 lb.')}${pick('unit', 'kg', 'Kilograms', 'You start with 0.25 kg.')}</div>`,
+    goal: () => `<h1>What do you want to lift again?</h1><div class="choices pics">${THINGS.filter(t => !t.rare && !['soup', 'melon'].includes(t.id)).map(t => `<button class="choice" data-set="goal" data-v="${t.id}" aria-pressed="${d.goal === t.id}">${art(t.id)}<b>${Cap(t.name)}</b></button>`).join('')}</div><details ${d.own ? 'open' : ''}><summary>Something else</summary><div class="add"><label>What is it?<input id="on" maxlength="40" value="${esc(d.own?.name || '')}"></label><label>Weight in ${d.unit}<input id="ow" type="number" min="0.1" max="200" step="any" inputmode="decimal" value="${d.own?.w || ''}"></label><label class="tick"><input id="ot" type="checkbox" ${d.own?.two ? 'checked' : ''}><span>I need both arms for it</span></label></div></details>`,
+    days: () => `<h1>Which two days suit you?</h1><p>The women in the trial trained twice a week, with rest in between.</p><div class="choices week">${[1, 2, 3, 4, 5, 6, 0].map(n => `<button class="choice" data-day="${n}" aria-pressed="${d.days.includes(n)}"><b>${DAYS[n].slice(0, 3)}</b></button>`).join('')}</div>`,
+  }[d.step]()
+  const last = i === path().length - 1, free = { ok: d.ok && d.ok !== 'no', arm: d.arm, old: true, unit: true, goal: true, days: d.days.length === 2 && ![1, 6].includes(Math.abs(d.days[0] - d.days[1])) }[d.step]
+  return `<div class="setup"><p class="soft">Step ${i + 1} of ${d.ok ? path().length : 5}</p>${trouble ? `<p class="alert" role="alert">${esc(trouble)}</p>` : ''}${body}${d.step === 'days' && !free ? '<p class="soft">Choose two days that are not next to each other.</p>' : ''}<div class="row">${`<button class="main" data-do="${last && d.ok ? 'begin' : 'forward'}" ${free && !busy ? '' : 'disabled'}>${busy ? 'Putting it in Hevy' : last && d.ok ? 'Put my workout in Hevy' : 'Next'}</button>`}${i ? button('backward', 'Back', 'plain') : ''}</div></div>`
+}
+function forward() {
+  const d = setup
+  if (d.step === 'goal') { const n = $('#on').value.trim(), w = parseFloat($('#ow').value); if (n && !(w > 0 && w <= 200)) return say('Please add its weight.'); d.own = n ? { id: 'own', name: n, w, two: $('#ot').checked } : null; if (d.own) d.goal = 'own' }
+  d.step = path()[path().indexOf(d.step) + 1]; draw(); scrollTo({ top: 0 })
+}
+// Finds the routine again on a new phone, with the weights that are in Hevy.
+async function lookForOld() {
+  try {
+    const r = await api('routine'); if (!r.routine || !setup) return
+    const ids = await templates(), unit = setup.unit, old = {}
+    for (const e of EXERCISES) { const x = r.now.find(x => x.id === ids[e.key]); if (x?.kg.length) old[e.key] = Math.round(fromKg(x.kg[0], unit) / UNITS[unit].step) * UNITS[unit].step }
+    if (Object.values(old).some(w => w > UNITS[unit].start)) { setup.old = old; setup.use = true }
+  } catch {}
+}
+let found = null
+async function templates() {
+  if (found) return found; const l = (await api('exercises')).exercises
+  return (found = Object.fromEntries(EXERCISES.map(e => [e.key, e.find.map(n => l.find(x => x.title.toLowerCase() === n.toLowerCase())).find(Boolean)?.id]).filter(x => x[1])))
 }
 async function begin() {
-  if (busy) return; work('Saving in Hevy', true); trouble = ''; const d = draft
+  if (busy) return; const d = setup, trying = d.ok === 'try'; busy = true; trouble = ''; draw()
   try {
-    const chosen = d.things.filter(t => t.on).map(t => ({ id: t.id, name: t.name, w: tw(t), two: !!t.two, done: t.done || null }))
-    let ids = Object.fromEntries((isRuth() ? [] : s.exercises).map(e => [e.key, e.id]))
-    if (d.on.some(k => !ids[k])) { const list = (await api('exercises')).exercises; for (const e of EXERCISES) ids[e.key] ||= e.find.map(n => list.find(x => x.title.toLowerCase() === n.toLowerCase())).find(Boolean)?.id }
-    const exs = EXERCISES.filter(e => d.on.includes(e.key) && ids[e.key]).map(e => ({ key: e.key, name: e.name, id: ids[e.key] })); if (!exs.length) throw Error('Hevy does not have these exercises. Nothing was changed.')
-    let n
-    if (d.edit) {
-      n = structuredClone(s); delete n.undo; const t = new Date(now()).toISOString()
-      for (const e of exs) { const p = n.plan[e.key], w = sw(e.key); if (!p) n.plan[e.key] = { w, since: t, calm: null, skip: false }; else if (p.w !== w) n.plan[e.key] = { ...p, w, since: t, calm: p.calm === null ? null : Math.min(p.calm, w) } }
-      n = { ...n, exercises: exs, arm: d.arm, things: chosen }; n.log = [...n.log, { at: t, plan: Object.fromEntries(exs.map(e => [e.key, n.plan[e.key].skip ? null : n.plan[e.key].w])) }]
-    } else {
-      const old = await api('routine')
-      n = fresh({ exercises: exs, unit: d.unit, now: Date.now(), weights: Object.fromEntries(exs.map(e => [e.key, sw(e.key)])), mode: d.ok === 'try' ? 'try' : 'me', arm: d.arm, things: chosen, routine: old.routine }); sessions = []
-    }
-    n = await toHevy(n); n.last = null; s = n; if (n.missing?.length) s.last = { said: 'Your settings are saved.', changes: [] }; draft = null; keep(); work(); location.hash = '#today'; draw()
-  } catch (e) { work(); trouble = e.message; if (e.code === 'missing' && s.routine) { s.routine = null; trouble = 'Your Armwise routine is no longer in Hevy. Press the button again to make a new one.' } draw(); scrollTo(0, 0) }
+    const ids = await templates(), ex = EXERCISES.filter(e => ids[e.key]).map(e => ({ key: e.key, name: e.name, id: ids[e.key] })); if (!ex.length) throw Error('Hevy does not have these exercises.')
+    const old = await api('routine')
+    let n = fresh({ exercises: ex, unit: d.unit, now: Date.now(), weights: d.old && d.use ? d.old : {}, mode: trying ? 'try' : 'me', arm: d.arm || 'left', goal: d.goal || (trying ? 'child' : null), own: d.own, days: trying ? [] : d.days, routine: old.routine })
+    made = []
+    // The test starts in the second workout of the first week, so that the first answer already changes the weights.
+    if (trying) { const t = Date.now(), x = session(n, t + 2 * DAY); made = [x]; n = { ...n, ahead: 6.05, checks: [{ at: iso(t + 3 * DAY), answer: 'calm', suspects: [], session: x.id }] } }
+    s = await toHevy(n); ui = {}; setup = null; keep(); busy = false; location.hash = trying ? '#today' : '#ready'
+  } catch (e) { busy = false; failed(e); draw(); scrollTo({ top: 0 }) }
+}
+const ready = () => `<div class="setup"><h1>Your workout is in Hevy.</h1><p>Before you start, walk around for a few minutes to warm up, and put on your sleeve if you have one.</p><div class="row"><button class="main" data-do="start">Start the workout</button>${s.days?.length ? '<button data-do="calendar">Add the days to my calendar</button>' : ''}</div><p><a href="#today">Later</a></p></div>`
+function calendar() {
+  const code = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'], two = n => String(n).padStart(2, '0'), stamp = d => `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}`
+  const event = (id, shift, hour, title, text) => { const l = s.days.map(d => (d + shift) % 7), d = new Date(); while (!l.includes(d.getDay())) d.setDate(d.getDate() + 1); return ['BEGIN:VEVENT', `UID:${id}-armwise`, `DTSTAMP:${stamp(new Date())}T000000Z`, `DTSTART:${stamp(d)}T${two(hour)}0000`, 'DURATION:PT30M', `RRULE:FREQ=WEEKLY;BYDAY=${l.map(x => code[x]).join()}`, `SUMMARY:${title}`, `DESCRIPTION:${text}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'] }
+  file('armwise.ics', 'text/calendar', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Armwise//EN', ...event('train', 0, 10, 'Armwise workout', location.origin), ...event('check', 1, 10, 'How is my arm today?', location.origin), 'END:VCALENDAR'].join('\r\n'))
+}
+function file(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
+
+/* Settings, for people who use it with their own arm */
+function settings() {
+  const e = (ui.edit ||= { arm: s.arm, days: [...s.days], goal: s.goal, w: Object.fromEntries(s.exercises.map(x => [x.key, s.plan[x.key].w])) })
+  const opt = (k, v, t) => `<button data-edit="${k}" data-v="${v}" aria-pressed="${e[k] === v}">${t}</button>`, goals = [...THINGS.filter(t => !t.rare && !['soup', 'melon'].includes(t.id)), ...(s.own ? [s.own] : [])]
+  return `<div class="setup"><h1>Settings</h1>${trouble ? `<p class="alert" role="alert">${esc(trouble)}</p>` : ''}
+  <section><h2>Training days</h2><div class="row chips">${[1, 2, 3, 4, 5, 6, 0].map(n => `<button data-eday="${n}" aria-pressed="${e.days.includes(n)}">${DAYS[n].slice(0, 3)}</button>`).join('')}</div><p><button class="plain" data-do="calendar">Add them to my calendar</button></p></section>
+  <section><h2>Goal</h2><div class="row chips">${goals.map(t => opt('goal', t.id, esc(Cap(t.name)))).join('')}</div></section>
+  <section><h2>Treated arm</h2><div class="row chips">${opt('arm', 'left', 'Left')}${opt('arm', 'right', 'Right')}${opt('arm', 'both', 'Both')}</div></section>
+  <section><h2>Weights</h2><p>Only change these if your therapist agreed.</p><table class="plan"><tbody>${s.exercises.map(x => `<tr><td>${x.name}</td><td><span class="step"><button data-w="${x.key}" data-by="-1" aria-label="${x.name} lighter">−</button><output>${W(e.w[x.key])}</output><button data-w="${x.key}" data-by="1" aria-label="${x.name} heavier">+</button></span></td></tr>`).join('')}</tbody></table></section>
+  <div class="row"><button class="main" data-do="keepedit" ${busy || !e.days.length ? 'disabled' : ''}>${busy ? 'Saving in Hevy' : 'Save'}</button><a class="button" href="#today">Cancel</a></div>
+  <section class="data"><h2>Your data</h2><p>Your answers about your arm are only in this browser. Save a copy before you change phones.</p><div class="row"><button data-do="copy">Save a copy</button><button data-do="open">Open a copy</button></div>${forget()}<input type="file" id="file" accept="application/json" hidden></section></div>`
+}
+const forget = () => `<p><button class="plain" data-do="forget">Delete my answers and disconnect</button></p>`
+async function keepEdit() {
+  const e = ui.edit, n = structuredClone(s), t = iso(); delete n.undo; let moved = false
+  for (const x of s.exercises) { const p = n.plan[x.key], w = e.w[x.key]; if (p.w !== w) { moved = true; n.plan[x.key] = { ...p, w, since: t, calm: p.calm === null ? null : Math.min(p.calm, w) } } }
+  Object.assign(n, { arm: e.arm, days: e.days, goal: e.goal, last: null }); if (moved) n.log.push({ at: t, plan: Object.fromEntries(s.exercises.map(x => [x.key, n.plan[x.key].skip ? null : n.plan[x.key].w])) })
+  busy = true; trouble = ''; draw()
+  try { s = moved ? await toHevy(n) : n; keep(); ui.edit = null; busy = false; location.hash = '#today' } catch (x) { busy = false; failed(x); draw(); scrollTo({ top: 0 }) }
 }
 
-const page = () => (location.hash.slice(1) || 'today')
-function draw() {
-  if (!s) return; const p = page(); document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + p)); document.querySelectorAll('nav a[aria-current]').forEach(a => a.setAttribute('aria-current', 'page'))
-  $('#who').innerHTML = me?.connected ? `<span class="name">${esc(me.name)}</span><a href="#setup">${s.mode === 'me' ? 'Settings' : 'Set up'}</a>` : `${p === 'today' ? '' : '<a href="/api/login">Connect</a>'}`
-  if (p === 'setup' && me?.connected) main.innerHTML = setupPage(); else if (p === 'record') main.innerHTML = recordPage(); else todayPage(); fill()
+/* ---------- Drawing ---------- */
+const calm = matchMedia('(prefers-reduced-motion:reduce)'), shown = new WeakMap()
+// Only a part whose content changed is replaced. The card slides to its new height, so that nothing below it jumps.
+function put(q, html, slide) {
+  const e = $(q); if (shown.get(e) === html) return; const first = !shown.has(e), h = e.offsetHeight
+  const k = q === '.shelf' ? Object.fromEntries([...e.querySelectorAll('.pic')].map(p => [p.closest('li').dataset.thing, p.style.getPropertyValue('--k')])) : null
+  shown.set(e, html); e.innerHTML = html
+  if (k) for (const p of e.querySelectorAll('.pic')) { const to = p.style.getPropertyValue('--k'), was = k[p.closest('li').dataset.thing]; if (was && was !== to) { p.style.setProperty('--k', was); void p.offsetWidth; p.style.setProperty('--k', to) } }
+  if (slide && !first && !calm.matches) { const to = e.offsetHeight; if (Math.abs(to - h) > 2) e.animate([{ height: h + 'px' }, { height: to + 'px' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' }); e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }) }
 }
-function say(t, b) { $('#msg')?.remove(); const e = document.createElement('div'); e.id = 'msg'; e.setAttribute('role', 'status'); e.textContent = t; if (b) { const x = document.createElement('button'); x.className = 'plain'; x.textContent = b[0]; x.onclick = () => { b[1](); e.remove() }; e.append(x) } document.body.append(e); setTimeout(() => e.remove(), 7000) }
-async function refresh() { if (!s || s.mode !== 'me') return; try { real = (await api('workouts?since=' + encodeURIComponent(s.started))).workouts; trouble = '' } catch (e) { trouble = e.message; if (e.code === 'signed-out') me = { connected: false, lost: true } } }
+function reveal() { const y = $('.today')?.getBoundingClientRect().top; if (y < 0 || y > innerHeight * .45) scrollTo({ top: scrollY + y - 12, behavior: calm.matches ? 'auto' : 'smooth' }) }
+const page = () => location.hash.slice(1) || 'today'
+function draw() {
+  if (!s) return; const p = page(), own = me?.connected && !isRuth()
+  document.querySelectorAll('nav a').forEach(a => (a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+  $('#who').innerHTML = own ? (isMe() ? '<a href="#settings">Settings</a>' : '<button class="plain" data-do="forget">End the test</button>') : me?.connected ? '<a href="#setup">Set up</a>' : '<a href="/api/login">Connect Hevy</a>'
+  if (p === 'setup' && me?.connected) main.innerHTML = setupPage()
+  else if (p === 'settings' && isMe()) main.innerHTML = settings()
+  else if (p === 'ready' && isMe()) main.innerHTML = ready()
+  else if (p === 'record') main.innerHTML = record()
+  else today()
+}
+const stay = () => { const y = scrollY; draw(); scrollTo({ top: y, behavior: 'instant' }) }
+function say(t, b) { $('#msg')?.remove(); const e = document.createElement('div'); e.id = 'msg'; e.setAttribute('role', 'status'); e.textContent = t; if (b) { const x = document.createElement('button'); x.className = 'plain'; x.textContent = b[0]; x.onclick = () => { b[1](); e.remove() }; e.append(x) } document.body.append(e); setTimeout(() => e.remove(), 6000) }
+// The figure on the first screen keeps lifting while it can be seen.
+let rolling = 0
+function roll(t) { const f = $('.live .figure'); if (f && !document.body.classList.contains('locked')) pose(f, 'curl', calm.matches ? .5 : lift(t)); rolling = requestAnimationFrame(roll) }
 
 const does = {
-  calm: () => answer('calm'), pick: () => { ui.pick = []; draw() }, back: () => { ui.pick = null; draw() }, worse: () => answer('worse', ui.pick), unsure: () => answer('worse', []), undo, week: () => pass(7), weeks: () => pass(14),
-  lighter: () => rest(true), same: () => rest(false), stop: () => { s = { ...s, stopped: new Date(now()).toISOString(), last: null, undo: null }; keep(); draw() }, cleared: () => { s = { ...s, stopped: null }; keep(); draw() },
-  look: async () => { if (busy) return; work('Looking in Hevy'); await refresh(); work(); draw(); const l = lastSession(s, real), a = s.checks.at(-1); if (!trouble && (!l || (a && new Date(l.start) <= new Date(a.at)))) say("Hevy doesn't have a new workout with these exercises yet.") },
-  print: () => print(), begin, copy: () => { const { undo, ...o } = s, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'armwise-copy.json'; a.click(); URL.revokeObjectURL(a.href) },
-  open: () => $('#file').click(),
-  addthing: () => { const n = $('#tn').value.trim(), w = parseFloat($('#tv').value); if (!n || !(w > 0 && w <= 200)) return say('Please write a name and a weight.'); draft.things.push({ id: 'own' + Date.now(), name: n, w, two: $('#tt').checked, on: true }); still() },
-  forget: () => { if (!ui.sure) { ui.sure = true; const b = $('[data-do=forget]'); b.textContent = "Press again to delete them. You can't undo this."; return } ui.sure = false; const k = store(); api('logout', {}).catch(() => {}).then(() => { localStorage.removeItem(k); me = { connected: false }; start(); location.hash = '#today'; say('Deleted. You can delete the Armwise routine in Hevy.') }) },
+  start, undo, begin, forward, calendar, calm: () => answer('calm'), worse: () => answer('worse', ui.pick || []), pick: () => { ui.pick = []; draw() }, back: () => { ui.pick = null; draw() },
+  lighter: () => rest(true), same: () => rest(false), day: () => pass('day'), week: () => pass('week'), weeks: () => pass('weeks'), fine: () => { s = { ...s, last: null, undo: null }; keep(); draw() }, go: () => { ui.go = true; draw() },
+  sooner: () => { ui.sooner = true; ui.after = null; draw() }, resave: () => saveWorkout(ui.after?.state === 'failed'),
+  stop: () => { s = { ...s, stopped: iso(), last: null, undo: null }; ui.pick = null; keep(); draw() }, cleared: () => { s = { ...s, stopped: null }; keep(); draw() },
+  backward: () => { setup.step = path()[path().indexOf(setup.step) - 1]; trouble = ''; draw() }, keepedit: keepEdit, print: () => print(),
+  copy: () => { const { undo, ...o } = s; file('armwise-copy.json', 'application/json', JSON.stringify(o)) }, open: () => $('#file').click(),
+  forget: b => {
+    if (!ui.sure) { ui.sure = true; b.textContent = isMe() ? "Press again to delete them. This can't be undone." : 'Press again to end it'; return }
+    const k = store(), h = half(); api('logout', {}).catch(() => {}).then(() => { localStorage.removeItem(k); localStorage.removeItem(h); hint(null); me = { connected: false }; ui = {}; found = null; first(); location.hash = '#today'; draw(); say('Done. You can delete the Armwise routine in Hevy.') })
+  },
 }
-const still = () => { const y = scrollY; draw(); scrollTo({ top: y, behavior: 'instant' }) }
 document.addEventListener('click', e => {
-  const b = e.target.closest('button,[data-do]'); if (!b || b.disabled) return; if (!b.closest('#msg')) $('#msg')?.remove(); const d = b.dataset; pressed = b
-  if (d.do) does[d.do]?.()
-  else if (d.lift) lift(d.lift)
-  else if (d.pick) { ui.pick = ui.pick.includes(d.pick) ? ui.pick.filter(x => x !== d.pick) : [...ui.pick, d.pick]; b.setAttribute('aria-pressed', ui.pick.includes(d.pick)); $('[data-do=worse]').disabled = !ui.pick.length }
-  else if (d.set) { draft[d.set] = d.v; if (d.v === 'try' && !draft.things.some(t => t.on)) draft.things.forEach(t => { t.on = true }); if (d.set === 'unit') { draft.w = {}; draft.things = draft.things.map(t => (THINGS.some(x => x.id === t.id) ? { ...t, w: null } : t)) } still(); $(`[data-set=${d.set}][data-v=${d.v}]`)?.focus({ preventScroll: true }) }
-  else if (d.thing) { draft.things[d.thing].on = !draft.things[d.thing].on; still(); $(`[data-thing="${d.thing}"]`)?.focus({ preventScroll: true }) }
-  else if (d.w) { const u = UNITS[draft.unit]; draft.w[d.w] = Math.min(draft.unit === 'lb' ? 60 : 27, Math.max(0, sw(d.w) + u.step * d.by)); b.parentNode.querySelector('output').textContent = W(draft.w[d.w], draft.unit) }
+  const b = e.target.closest('button'); if (!b || b.disabled || b.closest('.player')) return; if (!b.closest('#msg')) $('#msg')?.remove(); const d = b.dataset
+  if (d.do) { if (!busy) does[d.do](b) }
+  else if (d.pick) { ui.pick = ui.pick.includes(d.pick) ? ui.pick.filter(x => x !== d.pick) : [...ui.pick, d.pick]; b.setAttribute('aria-pressed', ui.pick.includes(d.pick)); $('[data-do=worse]').textContent = ui.pick.length > 1 ? 'Make them lighter' : ui.pick.length ? 'Make it lighter' : "I can't tell, make all lighter" }
+  else if (d.home) { const id = d.home, t = shelfList().find(t => t.id === id); s = { ...s, home: { ...s.home, [id]: iso() } }; keep(); navigator.vibrate?.(30); draw(); say(`${you('You', 'Ruth')} lifted ${label(t)}.`, ['Undo', () => { const { [id]: _, ...h } = s.home; s = { ...s, home: h }; keep(); draw() }]) }
+  else if (d.set) {
+    const same = setup[d.set]; setup[d.set] = d.set === 'use' ? d.v === 'true' : d.v; if (d.set === 'ok' && d.v === 'yes' && same !== 'yes') lookForOld()
+    if (d.set === 'goal') { setup.own = null } stay(); $(`[data-set=${d.set}][data-v="${d.v}"]`)?.focus({ preventScroll: true })
+  }
+  else if (d.day || d.eday) { const o = d.day ? setup : ui.edit, n = +(d.day || d.eday); o.days = o.days.includes(n) ? o.days.filter(x => x !== n) : [...o.days, n].slice(-2); stay(); $(`[data-${d.day ? 'day' : 'eday'}="${n}"]`)?.focus({ preventScroll: true }) }
+  else if (d.edit) { ui.edit[d.edit] = d.v; stay(); $(`[data-edit=${d.edit}][data-v="${d.v}"]`)?.focus({ preventScroll: true }) }
+  else if (d.w) { const max = s.unit === 'lb' ? 60 : 27; ui.edit.w[d.w] = Math.min(max, Math.max(0, ui.edit.w[d.w] + UNITS[s.unit].step * d.by)); b.parentNode.querySelector('output').textContent = W(ui.edit.w[d.w]) }
 })
-document.addEventListener('toggle', e => { const k = e.target.dataset?.fold; if (k) ui['fold' + k] = e.target.open }, true)
 document.addEventListener('change', async e => {
-  const d = e.target.dataset
-  if (d.on) { draft.on = e.target.checked ? [...draft.on, d.on] : draft.on.filter(x => x !== d.on); still() }
-  else if (d.tw) { const v = parseFloat(e.target.value); if (v > 0 && v <= 200) draft.things[d.tw].w = v; else e.target.value = tw(draft.things[d.tw]) }
-  else if (e.target.id === 'file') { try { const x = JSON.parse(await e.target.files[0].text()); if (!good(x) || x.mode === 'ruth') throw 0; s = clean(x); keep(); await refresh(); draw(); say('Your copy is open.') } catch { say('This file is not a copy from Armwise.') } }
+  if (e.target.id !== 'file') return
+  try { s = fromCopy(JSON.parse(await e.target.files[0].text())); ui = {}; keep(); await refresh(); location.hash = '#today'; draw(); say('Your copy is open.') } catch { say('This file is not a copy from Armwise.') }
 })
 document.addEventListener('submit', async e => {
   e.preventDefault(); if (e.target.id !== 'size' || busy) return; const f = new FormData(e.target), v = {}; for (const [k, x] of f) if (k !== 'consent' && x) v[k] = parseFloat(x)
   if (!Object.keys(v).length) return say('Please fill in at least one size.'); if (!f.get('consent')) return say('Please tick the box first.')
-  const b = e.target.querySelector('button'); b.disabled = true; busy = true
-  try { const t = new Date(); await api('arm', { date: `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`, consent: true, ...v }); await loadSizes(); draw(); say('Saved in your Hevy body measurements.') } catch (x) { say(x.message); b.disabled = false }
-  busy = false
+  const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Saving in Hevy'; busy = true; const t = new Date(), two = n => String(n).padStart(2, '0')
+  try { await api('arm', { date: `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}`, consent: true, ...v }); await loadSizes(); busy = false; stay(); say('Saved in your Hevy body measurements.') } catch (x) { busy = false; say(x.message); b.disabled = false; b.textContent = 'Save in Hevy' }
 })
-function lift(id) {
-  const t = s.things.find(x => x.id === id); t.done = new Date(now()).toISOString(); ui.just = id; keep(); navigator.vibrate?.(30); draw(); ui.just = null
-  say(`${you('You', 'Ruth')} lifted ${lower(t.name)}.`, ['Undo', () => { const z = s.things.find(x => x.id === id); if (z) z.done = null; keep(); draw() }])
-}
-const loadSizes = async () => { try { sizes = (await api('arm')).sizes.sort((a, b) => a.date.localeCompare(b.date)) } catch (e) { trouble = e.message } }
-addEventListener('hashchange', async () => { if (page() !== 'setup') draft = null; ui.pick = null; ui.sure = false; draw(); main.classList.remove('turn'); void main.offsetWidth; main.classList.add('turn'); scrollTo({ top: 0, behavior: 'instant' }); if (page() === 'record' && me?.connected && !isRuth()) { await loadSizes(); draw() } })
-document.addEventListener('visibilitychange', async () => { if (!document.hidden && s?.mode === 'me' && page() === 'today' && !ui.pick && !busy) { await refresh(); if (!s.last || lastSession(s, real) && new Date(lastSession(s, real).start) > new Date(s.last.at)) { s.last = null } draw() } })
+addEventListener('hashchange', async () => {
+  const p = page(); if (p !== 'setup') setup = null; ui.pick = null; ui.sure = false; ui.edit = null; trouble = ''; draw(); scrollTo({ top: 0, behavior: 'instant' })
+  if (!calm.matches) main.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 })
+  if (p === 'record' && me?.connected && !isRuth()) { await loadSizes(); if (page() === 'record') stay() }
+})
+// Workouts done in Hevy itself count too, so Armwise looks again whenever she comes back to the page.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !s || !isMe() || busy || ui.pick || document.body.classList.contains('locked') || page() !== 'today') return
+  const had = lastSession(s, all())?.start; await refresh(); const l = lastSession(s, all())?.start; if (l && l !== had) { s = { ...s, last: null, undo: null }; ui.after = null } draw()
+})
 
-function start() {
+/* ---------- Start ---------- */
+const from = location.hash.slice(1)
+function first() {
   const kept = me?.connected && load()
-  if (kept) { s = kept; sessions = s.made || []; if (s.mode === 'me' && s.last && days(s.last.at, Date.now()) > .5) s.last = null } else { const r = ruth(Date.now()); s = r.s; sessions = r.sessions } draw()
+  if (kept) { s = kept; for (const k of s.kept || []) { k.busy = false; if (from === 'connected') k.refused = false } made = s.made || []; if (isMe() && s.last && days(s.last.at, Date.now()) > .5) s.last = null } else { const r = ruth(Date.now()); s = r.s; made = r.sessions }
 }
-const FLASH = { 'old-link': 'That sign-in took too long. Please connect again.', declined: 'Hevy was not connected. Nothing was changed.', 'not-connected': 'Hevy did not accept the sign-in. Please try again.', 'setup-missing': 'Hevy is not connected to this site yet, so only Ruth works.' }
-const from = location.hash.slice(1); if (FLASH[from]) { ui.flash = FLASH[from]; history.replaceState(null, '', '/') }
-start(); api('me').catch(() => null).then(async r => {
-  me = r || { connected: false }; if (from === 'connected') history.replaceState(null, '', '/#' + (me.connected && !load() ? 'setup' : 'today'))
-  if (me.connected && load()) start(); else draw(); if (s.mode === 'me') { await refresh(); if (page() === 'record') await loadSizes(); if (s.last && lastSession(s, real) && new Date(lastSession(s, real).start) > new Date(s.last.at)) s.last = null; draw() }
+const FLASH = { 'old-link': 'That sign-in took too long. Please connect again.', declined: 'Hevy was not connected, and nothing was changed.', 'not-connected': 'Hevy did not accept the sign-in. Please try again.', 'setup-missing': 'Hevy is not connected to this site yet, so only the example works.' }
+if (FLASH[from]) { ui.flash = FLASH[from]; history.replaceState(null, '', '/') }
+const known = hinted(); if (known?.id) me = { connected: true, ...known }
+first(); if (from === 'connected' && !(me && load())) main.innerHTML = '<p class="wait">Connecting to Hevy.</p>'; else { if (from === 'connected') history.replaceState(null, '', '/'); draw() }
+rolling = requestAnimationFrame(roll)
+api('me').catch(() => null).then(async r => {
+  if (!r) { if (from === 'connected') location.hash = '#today'; return } // offline: go on with what is here
+  const was = me?.id, before = s; me = r; hint(r.connected ? r : null)
+  if (r.connected ? r.id !== was : was) first(); else s = before // whatever was pressed in the meantime stays
+  if (from === 'connected') history.replaceState(null, '', '/#' + (isRuth() ? 'setup' : 'today'))
+  draw(); if (isMe()) { await refresh(); if (page() === 'record') await loadSizes(); draw() }
 })

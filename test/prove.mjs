@@ -13,12 +13,12 @@ for (let i = 0; i < N; i++) {
     t += 36e5; const a = R() < .14 ? 'worse' : 'calm', blame = a === 'worse' && R() < .7 ? ex.filter(() => R() < .4).map(e => e.key) : [], r = decide(s, log, a, blame, t); if (a === 'worse') worse++
     for (const c of r.changes) {
       decisions++; const p = s.plan[c.key], up = c.to - c.from; if (c.to < 0) broken['below zero']++
-      if (up > 0) { ups++; const good = log.filter(x => new Date(x.start) >= new Date(p.since) && clean(x, c.key, toKg(p.w, unit), setsFor(s, t))).length
+      if (up > 0) { ups++; const good = log.filter(x => new Date(x.start) >= new Date(p.since) && clean(x, c.key, toKg(p.w, unit), setsFor(s, x.start))).length
         if (good < 2) broken['went up without two good sessions']++; if (days(p.since, t) < 7) broken['went up on a weight younger than a week']++; if (up > UNITS[unit].step + 1e-9) broken['went up by more than one step']++; if (a === 'worse') broken['went up after a worse answer']++; if (s.open) broken['went up on the day the arm calmed down']++ }
       if (a === 'worse' && (!blame.length || blame.includes(c.key)) && !c.wasSkip && !(c.to < c.from || c.skip)) broken['stayed as heavy although it was blamed']++
     }
     s = r.state
   }
 }
-const out = { date: '2026-12-26', histories: N, decisions, 'weights that went up': ups, 'worse answers': worse, breaks, broken, 'broken in total': Object.values(broken).reduce((a, b) => a + b) }
+const out = { date: '2026-12-27', histories: N, decisions, 'weights that went up': ups, 'worse answers': worse, breaks, broken, 'broken in total': Object.values(broken).reduce((a, b) => a + b) }
 fs.mkdirSync('results', { recursive: true }); fs.writeFileSync('results/rules.json', JSON.stringify(out, null, 2) + '\n'); console.log(out); process.exit(out['broken in total'] ? 1 : 0)
