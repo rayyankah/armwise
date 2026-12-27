@@ -3,6 +3,7 @@ import { ruth, session } from './sample.js'
 import { THINGS, art, perArm, equals } from './things.js'
 import { figure, pose, lift, REP } from './figure.js'
 import { play } from './player.js'
+import { moment } from './moment.js'
 
 const $ = q => document.querySelector(q), main = $('#main')
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -93,7 +94,7 @@ function answer(kind, suspects = []) {
   const r = decide(s, all(), kind, suspects, now()), changed = r.changes.filter(c => c.to !== c.from || c.skip !== c.wasSkip)
   const up = changed.filter(c => c.to > c.from || (c.wasSkip && !c.skip)), down = changed.filter(c => !up.includes(c)), which = l => (l.length < r.changes.length ? `${Cap(names(l.map(c => c.name.toLowerCase())))} ${l.length > 1 ? 'get' : 'gets'}` : you('Your next workout gets', "Ruth's next workout gets"))
   const said = up.length ? `${which(up)} ${small()} heavier.` : down.length ? `${which(down)} lighter.` : 'The weights stay the same.'
-  change(r.state, { said, changes: r.changes })
+  change(r.state, { said, kind, changes: r.changes })
 }
 function undo() { const o = s.undo; if (o) change({ ...o, routine: s.routine }, { said: 'The old weights are back.', changes: [] }).then(() => { s.undo = null; keep(); draw() }) }
 function rest(lighter) {
@@ -165,9 +166,10 @@ function card() {
     return bad + `<h2 class="said" tabindex="-1">${sum}</h2><p class="${a.state === 'failed' && a.code !== 'permission' ? 'alert' : ''}">${how}${isMe() && (a.state !== 'failed' || a.code === 'permission') ? ' An arm can take a day to react, so tell Armwise tomorrow how it feels.' : ''}</p><div class="row">${a.state !== 'failed' || a.code === 'permission' ? '' : a.code === 'signed-out' ? connect('Connect Hevy') : button('resave', 'Save it again', 'main')}${isMe() ? button('sooner', 'Tell Armwise now', 'plain') : button('day', 'Go to the next day', 'main')}${s.mode === 'try' && a.state === 'local' ? button('resave', 'Save it in my Hevy too') : ''}</div>`
   }
   if (s.last) {
+    const newest = isRuth() && s.last.kind === 'calm' ? reached().at(-1) : null, lift1 = newest && !s.home[newest.id] ? newest : null
     const why = [...new Set((s.last.changes || []).map(c => c.why).filter(Boolean))], saved = isRuth() ? '' : `<span class="save ${busy ? '' : 'ok'}">${busy ? 'Saving in Hevy' : 'Saved in Hevy'}</span>`
     const miss = s.missing?.length ? `<p class="alert">${names(s.exercises.filter(e => s.missing.includes(e.id)).map(e => e.name))} is no longer in your Hevy routine, so it was left out.</p>` : ''
-    return bad + call + `<h2 class="said" tabindex="-1">${esc(s.last.said)}</h2>${weights(s.last.changes)}${why.length === 1 ? `<p class="soft">${why[0]}</p>` : ''}${miss}<div class="row">${isMe() ? button('fine', 'Good', 'main') : button('week', 'Go to the next week', 'main')}${s.undo ? button('undo', 'Undo') : ''}${saved}</div>`
+    return bad + call + `<h2 class="said" tabindex="-1">${esc(s.last.said)}</h2>${weights(s.last.changes)}${why.length === 1 ? `<p class="soft">${why[0]}</p>` : ''}${miss}<div class="row">${isMe() ? button('fine', 'Good', 'main') : lift1 ? `<button class="main" data-home="${lift1.id}">She lifts ${label(lift1)} at home</button>${button('week', 'Go to the next week')}` : button('week', 'Go to the next week', 'main')}${s.undo ? button('undo', 'Undo') : ''}${saved}</div>`
   }
   if (off) return bad + `<h2>${you('You last trained', 'Ruth last trained')} ${Math.floor(days(last ? last.start : s.started, now()))} days ago.</h2><p>After a break it makes sense to start a bit lighter. This would be ${W(s.step * off)} less.</p><div class="row">${button('lighter', 'Start lighter', 'main')}${button('same', 'Keep the weights')}</div>`
   if (last && (!asked || new Date(last.start) > new Date(asked.at)) && (!isMe() || ui.sooner || days(last.start, now()) > .5)) return bad + call + `<h2>How has ${hers} arm been since the last workout?</h2><p>Worse means heavier, tighter, more swollen or more painful than usual.</p><div class="row two">${button('calm', 'Same as usual', 'main')}${button('pick', 'Worse')}</div>`
@@ -181,14 +183,21 @@ function card() {
 
 /* What the weight means at home */
 const shelfList = () => [...THINGS.filter(t => !t.rare), ...(s.own ? [s.own] : [])].sort((a, b) => perArm(a, s.unit) - perArm(b, s.unit))
-const label = t => (t.id === 'child' && isRuth() ? 'her grandson' : t.name)
+const label = t => (t.id === 'child' && isRuth() ? 'her granddaughter' : t.name)
+const reached = () => { const b = best(s); return shelfList().filter(t => perArm(t, s.unit) <= b + 1e-6) }
 function shelf() {
-  const b = best(s), list = shelfList(), got = list.filter(t => perArm(t, s.unit) <= b + 1e-6), top = got.at(-1), next = list[got.length]
+  const b = best(s), list = shelfList(), got = reached(), top = got.at(-1), next = list[got.length]
   return `<h2>${b ? `${you('Your', "Ruth's")} arm has been fine with ${W(b)}` : `${you('Your', "Ruth's")} way up`}</h2><ul class="things">${list.map(t => {
     const w = perArm(t, s.unit), k = Math.min(1, b / w), has = k >= 1 - 1e-6, home = s.home[t.id]
     const sub = `${+w.toFixed(1)} ${s.unit}${t.two ? ' each arm' : ''}`
-    return `<li class="${has ? 'has' : ''} ${t === next ? 'next' : ''}" data-thing="${t.id}"><span class="pic" style="--k:${Math.round(k * 100)}%">${art(t.id)}</span><b>${esc(Cap(label(t)))}</b><span class="soft">${sub}</span>${s.goal === t.id ? '<span class="goal">Goal</span>' : ''}${home ? '<span class="soft">Lifted at home</span>' : t === top && !s.open ? `<button class="tiny" data-home="${t.id}">Lifted at home?</button>` : ''}</li>`
+    return `<li class="${has ? 'has' : ''} ${t === next ? 'next' : ''}" data-thing="${t.id}"><span class="pic" style="--k:${Math.round(k * 100)}%">${art(t.id)}</span><b>${esc(Cap(label(t)))}</b><span class="soft">${sub}</span>${s.goal === t.id ? '<span class="goal">Goal</span>' : ''}${home ? '<span class="soft">Lifted at home</span>' : has && !s.open ? `<button class="${t === top ? 'tiny' : 'plain'}" data-home="${t.id}">Lifted at home?</button>` : ''}</li>`
   }).join('')}</ul>`
+}
+
+// The thing she can lift again, and how she got there.
+function lifted(t, closed) {
+  const w = perArm(t, s.unit), first = s.log[0], from = Math.max(0, ...Object.values(first.plan).filter(v => v !== null))
+  moment({ closed, log: s.log, target: w, unit: s.unit, date, calm: calm.matches, things: shelfList().map(x => ({ id: x.id, w: perArm(x, s.unit) })).filter(x => x.w <= w + 1e-6), title: `${you('You', 'Ruth')} lifted ${label(t)}.`, text: `${you('You', 'She')} started ${from ? `at ${W(from)}` : 'with no weight'} on ${date(first.at)}.` })
 }
 
 /* ---------- Pages ---------- */
@@ -340,7 +349,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled || b.closest('.player')) return; if (!b.closest('#msg')) $('#msg')?.remove(); const d = b.dataset
   if (d.do) { if (!busy) does[d.do](b) }
   else if (d.pick) { ui.pick = ui.pick.includes(d.pick) ? ui.pick.filter(x => x !== d.pick) : [...ui.pick, d.pick]; b.setAttribute('aria-pressed', ui.pick.includes(d.pick)); $('[data-do=worse]').textContent = ui.pick.length > 1 ? 'Make them lighter' : ui.pick.length ? 'Make it lighter' : "I can't tell, make all lighter" }
-  else if (d.home) { const id = d.home, t = shelfList().find(t => t.id === id); s = { ...s, home: { ...s.home, [id]: iso() } }; keep(); navigator.vibrate?.(30); draw(); say(`${you('You', 'Ruth')} lifted ${label(t)}.`, ['Undo', () => { const { [id]: _, ...h } = s.home; s = { ...s, home: h }; keep(); draw() }]) }
+  else if (d.home) { const id = d.home, t = shelfList().find(t => t.id === id); s = { ...s, home: { ...s.home, [id]: iso() } }; keep(); draw(); lifted(t, () => say(`${Cap(label(t))} is marked as lifted.`, ['Undo', () => { const { [id]: _, ...h } = s.home; s = { ...s, home: h }; keep(); draw() }])) }
   else if (d.set) {
     const same = setup[d.set]; setup[d.set] = d.set === 'use' ? d.v === 'true' : d.v; if (d.set === 'ok' && d.v === 'yes' && same !== 'yes') lookForOld()
     if (d.set === 'goal') { setup.own = null } stay(); $(`[data-set=${d.set}][data-v="${d.v}"]`)?.focus({ preventScroll: true })

@@ -42,7 +42,7 @@ function items(list) {
   if (!Array.isArray(list) || !list.length || list.length > 12) throw new Fail(400, 'bad-input', 'The list of exercises is empty.')
   return list.map(i => { if (!/^[\w-]{4,40}$/.test(i.id || '')) throw new Fail(400, 'bad-input', 'An exercise is not known.'); return { id: i.id, kg: Math.round(num(i.kg, 0, 200) * 1e4) / 1e4, sets: Math.round(num(i.sets, 1, 5)), skip: !!i.skip } })
 }
-const blank = i => ({ exercise_template_id: i.id, superset_id: null, rest_seconds: 90, pinned_notes: i.skip ? [{ content: SKIP }] : [], sets: Array.from({ length: i.sets }, () => ({ type: 'normal', weight_kg: i.skip ? 0 : i.kg, reps: 10 })) })
+const blank = i => ({ exercise_template_id: i.id, superset_id: null, rest_seconds: 60, pinned_notes: i.skip ? [{ content: SKIP }] : [], sets: Array.from({ length: i.sets }, () => ({ type: 'normal', weight_kg: i.skip ? 0 : i.kg, reps: 10 })) })
 // Hevy replaces the whole routine, so everything the person added is copied back unchanged.
 export function merge(routine, list) {
   const left = new Map(list.map(i => [i.id, i])), missing = []

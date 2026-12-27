@@ -21,13 +21,13 @@ In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13
 5. **Go lighter when the arm is worse.** You pick the exercises that may have caused it, and those go back to the last weight that was fine. You can also stop in the middle of a workout.
 6. **Show your therapist.** The progress page has every weight, every bad day and both arm sizes, and it prints on one page.
 
-A row of everyday things fills up as the weights rise: a tin of soup, a full mug, a kettle, a bag of shopping, a grandchild. When you have lifted the real one at home, you mark it.
+A row of everyday things fills up as the weights rise: a tin of soup, a full mug, a kettle, a bag of shopping, a grandchild. When you have lifted the real one at home, you mark it, and Armwise plays your weeks from the first weight to this one.
 
 ## The rule
 
 | What happened | What Armwise does | Where the rule comes from |
 |---|---|---|
-| Start | 1 lb or no weight | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/) |
+| Start | 1 lb (0.25 kg for people who use kilograms) or no weight | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/) |
 | Two sessions with every set of ten, a week at this weight, an arm that feels as usual | Half a pound more (250 g for people who use kilograms) | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/), [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC5738921/) |
 | The arm is worse | The exercise gets lighter or is left out until the arm is back to usual | PAL protocol |
 | Still worse after a week | "Call your lymphedema therapist" | PAL protocol |
@@ -42,7 +42,7 @@ You need Node 20 or newer. There is nothing to install.
 
 ```
 npm start          then open http://localhost:3000
-npm test           34 tests for the rule and the server
+npm test           36 tests for the rule and the server
 npm run prove      the 5,000 half years, about a minute
 ```
 
@@ -53,7 +53,7 @@ To put it online, import the repository into Vercel, set the same three values t
 ## How it is built
 
 - `public/rules.js` makes every decision. It uses no network and no page, so it can be tested alone.
-- `public/player.js` leads the workout, `public/figure.js` draws the person, and `public/voice.js` counts aloud.
+- `public/player.js` leads the workout, `public/figure.js` draws the person, and `public/voice.js` counts aloud. `public/moment.js` plays the way to a thing that she can lift again.
 - `public/app.js` draws the other pages. There is no framework.
 - `server/hevy.mjs` talks to Hevy. There is no database. The tokens are in an encrypted cookie, and the answers about the arm stay in the browser.
 - Hevy replaces a whole routine when it is changed, so the server reads it first, copies back everything the person added, and changes only the weights. Then it reads the routine again to check that Hevy kept them.

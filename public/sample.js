@@ -16,7 +16,7 @@ export function ruth(now) {
   sessions.push(session(s, start + 79 * DAY))
   s.checks.push({ at: new Date(start + 80 * DAY).toISOString(), answer: 'calm', suspects: [], session: sessions.at(-1).id })
   const on = d => new Date(start + d * DAY).toISOString()
-  s.home = { mug: on(17), pan: on(52) }
+  s.home = { soup: on(9), mug: on(17), pan: on(52) }
   s.sizes = [[2, 29.4, 27.6, 25.1, 23.8], [30, 29.3, 27.7, 25.0, 23.9], [58, 29.5, 27.9, 25.0, 24.0]].map(([d, a, b, c, e]) => ({ date: on(d).slice(0, 10), left_bicep_cm: a, right_bicep_cm: b, left_forearm_cm: c, right_forearm_cm: e }))
   return { s, sessions }
 }
