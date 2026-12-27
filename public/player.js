@@ -88,7 +88,10 @@ export function play({ list, unit, who, say, end, leave, saved, keep, example, c
   }
   // Only in the example: the rest of the workout is taken as done.
   function skip() { for (let i = 0; i < list.length; i++) { const e = list[i]; g.done[e.key] = Array.from({ length: e.sets }, () => ({ w: e.w, reps: REPS })) } g.i = list.length; finish() }
-  function close(then) { cancelAnimationFrame(raf); stop(); lock?.release?.().catch(() => {}); removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', hide); under.forEach(e => { e.inert = false }); document.body.classList.remove('locked'); closed?.(); box.classList.add('gone'); setTimeout(() => box.remove(), 260); back?.isConnected && back.focus({ preventScroll: true }); then?.() }
+  // The phone's back button leaves the workout, and what was done is kept.
+  const gone = () => close(phase === 'end' ? null : () => leave([]))
+  history.pushState({ player: true }, ''); addEventListener('popstate', gone)
+  function close(then) { removeEventListener('popstate', gone); if (history.state?.player) history.replaceState(null, ''); cancelAnimationFrame(raf); stop(); lock?.release?.().catch(() => {}); removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', hide); under.forEach(e => { e.inert = false }); document.body.classList.remove('locked'); closed?.(); box.classList.add('gone'); setTimeout(() => box.remove(), 260); back?.isConnected && back.focus({ preventScroll: true }); then?.() }
   const focus = q => $(q)?.focus({ preventScroll: true })
 
   function step(dt) {
