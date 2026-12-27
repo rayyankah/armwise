@@ -26,3 +26,10 @@ export function equals(sets, unit) {
   const top = Math.max(0, ...sets.map(x => x.w)), t = THINGS.filter(t => !t.two && perArm(t, unit) <= top + 1e-6).at(-1), reps = l => l.reduce((n, x) => n + x.reps, 0)
   return t ? { id: t.id, name: t.name, times: reps(sets.filter(x => x.w >= perArm(t, unit) - 1e-6)) } : { id: null, name: null, times: reps(sets) }
 }
+
+// Dumbbells are rarely sold in half pounds. The trial used half-pound wrist weights for the steps in between (PMC2730488).
+export function hold(w, unit) {
+  const size = unit === 'lb' ? 1 : 0.5, bell = Math.floor(w / size + 1e-6) * size, small = unit === 'lb' ? 'half-pound' : '250 g'
+  if (w - bell < 1e-6) return ''
+  return bell ? `Hold a ${bell} ${unit} dumbbell and wear a ${small} wrist weight.` : `Wear a ${small} wrist weight. You don't need a dumbbell yet.`
+}

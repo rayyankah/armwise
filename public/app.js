@@ -162,8 +162,8 @@ function card() {
   if (ui.pick) return bad + `<h2>Which exercise might have done it?</h2><p>It gets lighter next time. The others stay the same.</p><div class="row chips">${on().map(e => `<button data-pick="${e.key}" aria-pressed="${ui.pick.includes(e.key)}">${e.name}</button>`).join('')}</div><div class="row">${button('worse', ui.pick.length ? 'Make it lighter' : "I can't tell, make all lighter", 'main')}${button('back', 'Back', 'plain')}</div>`
   if (a) {
     const t = a.equal, sum = t.name ? `${you('You', 'Ruth')} lifted the weight of ${t.name} ${t.times} times.` : 'The workout is done.'
-    const how = { saving: 'Saving it in Hevy.', saved: 'It is saved in Hevy.', failed: a.code === 'permission' ? `Hevy does not let Armwise save workouts yet, so it is kept ${isMe() ? 'in this browser and counts for your plan' : 'only here'}.` : `It is not in Hevy yet. ${esc(a.why)}${isMe() ? ' Armwise keeps it and tries again.' : ''}`, local: '' }[a.state]
-    return bad + `<h2 class="said" tabindex="-1">${sum}</h2><p class="${a.state === 'failed' && a.code !== 'permission' ? 'alert' : ''}">${how}${isMe() && (a.state !== 'failed' || a.code === 'permission') ? ' An arm can take a day to react, so tell Armwise tomorrow how it feels.' : ''}</p><div class="row">${a.state !== 'failed' || a.code === 'permission' ? '' : a.code === 'signed-out' ? connect('Connect Hevy') : button('resave', 'Save it again', 'main')}${isMe() ? button('sooner', 'Tell Armwise now', 'plain') : button('day', 'Go to the next day', 'main')}${s.mode === 'try' && a.state === 'local' ? button('resave', 'Save it in my Hevy too') : ''}</div>`
+    const how = { saving: 'Saving it in Hevy.', saved: 'It is saved in Hevy.', failed: a.code === 'permission' ? `Armwise is not allowed to save workouts in your Hevy, so it is kept ${isMe() ? 'in this browser and counts for your plan' : 'only here'}.` : `It is not in Hevy yet. ${esc(a.why)}${isMe() ? ' Armwise keeps it and tries again.' : ''}`, local: '' }[a.state]
+    return bad + `<h2 class="said" tabindex="-1">${sum}</h2><p class="${a.state === 'failed' && a.code !== 'permission' ? 'alert' : ''}">${how}${isMe() && (a.state !== 'failed' || a.code === 'permission') ? ' An arm can take a day to react. Come back tomorrow and say how it feels.' : ''}</p><div class="row">${a.state !== 'failed' || a.code === 'permission' ? '' : a.code === 'signed-out' ? connect('Connect Hevy') : button('resave', 'Save it again', 'main')}${isMe() ? button('sooner', 'Answer now', 'plain') : button('day', 'Go to the next day', 'main')}${s.mode === 'try' && a.state === 'local' ? button('resave', 'Save it in my Hevy too') : ''}</div>`
   }
   if (s.last) {
     const newest = isRuth() && s.last.kind === 'calm' ? reached().at(-1) : null, lift1 = newest && !s.home[newest.id] ? newest : null
@@ -171,9 +171,9 @@ function card() {
     const miss = s.missing?.length ? `<p class="alert">${names(s.exercises.filter(e => s.missing.includes(e.id)).map(e => e.name))} is no longer in your Hevy routine, so it was left out.</p>` : ''
     return bad + call + `<h2 class="said" tabindex="-1">${esc(s.last.said)}</h2>${weights(s.last.changes)}${why.length === 1 ? `<p class="soft">${why[0]}</p>` : ''}${miss}<div class="row">${isMe() ? button('fine', 'Good', 'main') : lift1 ? `<button class="main" data-home="${lift1.id}">She lifts ${label(lift1)} at home</button>${button('week', 'Go to the next week')}` : button('week', 'Go to the next week', 'main')}${s.undo ? button('undo', 'Undo') : ''}${saved}</div>`
   }
-  if (off) return bad + `<h2>${you('You last trained', 'Ruth last trained')} ${Math.floor(days(last ? last.start : s.started, now()))} days ago.</h2><p>After a break it makes sense to start a bit lighter. This would be ${W(s.step * off)} less.</p><div class="row">${button('lighter', 'Start lighter', 'main')}${button('same', 'Keep the weights')}</div>`
+  if (off) return bad + `<h2>${you('You last trained', 'Ruth last trained')} ${Math.floor(days(last ? last.start : s.started, now()))} days ago.</h2><p>Do you want to start ${W(s.step * off)} lighter?</p><div class="row">${button('lighter', 'Start lighter', 'main')}${button('same', 'Keep the weights')}</div>`
   if (last && (!asked || new Date(last.start) > new Date(asked.at)) && (!isMe() || ui.sooner || days(last.start, now()) > .5)) return bad + call + `<h2>How has ${hers} arm been since the last workout?</h2><p>Worse means heavier, tighter, more swollen or more painful than usual.</p><div class="row two">${button('calm', 'Same as usual', 'main')}${button('pick', 'Worse')}</div>`
-  if (last && isMe() && (!asked || new Date(last.start) > new Date(asked.at))) return bad + `<h2>Workout done.</h2><p>An arm can take a day to react. Come back tomorrow and say how it feels.</p><div class="row">${button('sooner', 'Tell Armwise now')}</div>`
+  if (last && isMe() && (!asked || new Date(last.start) > new Date(asked.at))) return bad + `<h2>Workout done.</h2><p>An arm can take a day to react. Come back tomorrow and say how it feels.</p><div class="row">${button('sooner', 'Answer now')}</div>`
   if (s.open && !ui.go) return bad + call + `<h2>Is ${hers} arm back to usual?</h2><div class="row two">${button('calm', 'Yes', 'main')}${button('pick', 'No')}</div><div class="row more">${button('go', 'Do the lighter workout', 'plain')}${fever}</div>`
   const day = nextDay(s, all(), now()), later = isMe() && day > new Date(now()), half = unfinished()
   const more = isMe() ? `${button('pick', 'My arm feels worse', 'plain')}${fever}<a class="plain" href="https://hevy.com/routines" target="_blank" rel="noopener">Open it in Hevy</a>` : `<details><summary>What if something goes wrong?</summary><div class="row">${button('weeks', you('Skip two weeks', 'She takes two weeks off'), 'plain')}${fever}</div></details>`
@@ -187,7 +187,7 @@ const label = t => (t.id === 'child' && isRuth() ? 'her granddaughter' : t.name)
 const reached = () => { const b = best(s); return shelfList().filter(t => perArm(t, s.unit) <= b + 1e-6) }
 function shelf() {
   const b = best(s), list = shelfList(), got = reached(), top = got.at(-1), next = list[got.length]
-  return `<h2>${b ? `${you('Your', "Ruth's")} arm has been fine with ${W(b)}` : `${you('Your', "Ruth's")} way up`}</h2><ul class="things">${list.map(t => {
+  return `<h2>${b ? `${you('Your', "Ruth's")} arm has been fine with ${W(b)}` : 'Things to lift again'}</h2><ul class="things">${list.map(t => {
     const w = perArm(t, s.unit), k = Math.min(1, b / w), has = k >= 1 - 1e-6, home = s.home[t.id]
     const sub = `${+w.toFixed(1)} ${s.unit}${t.two ? ' each arm' : ''}`
     return `<li class="${has ? 'has' : ''} ${t === next ? 'next' : ''}" data-thing="${t.id}"><span class="pic" style="--k:${Math.round(k * 100)}%">${art(t.id)}</span><b>${esc(Cap(label(t)))}</b><span class="soft">${sub}</span>${s.goal === t.id ? '<span class="goal">Goal</span>' : ''}${home ? '<span class="soft">Lifted at home</span>' : has && !s.open ? `<button class="${t === top ? 'tiny' : 'plain'}" data-home="${t.id}">Lifted at home?</button>` : ''}</li>`
@@ -201,11 +201,11 @@ function lifted(t, closed) {
 }
 
 /* ---------- Pages ---------- */
-const evidence = () => `<section class="why"><div><h2>Why so slowly?</h2><p>For years women were told to protect the arm. In a trial with 141 women who had lasting swelling, half of them lifted weights this way for a year. Fewer of them had a flare-up.</p><p><a href="/plan.html">The plan and its sources</a></p></div><div class="bars"><h3>Women who had a flare-up in that year</h3><p><span style="--w:14"></span><b>14%</b> of the women who lifted</p><p><span class="grey" style="--w:29"></span><b>29%</b> of the women who didn't</p></div></section>`
-const hero = () => `<section class="hero"><div><h1>How much can you lift after breast cancer?</h1>${ui.flash ? `<p class="alert">${esc(ui.flash)}</p>` : ''}<p>Treatment can leave an arm swollen, sometimes for good, and then even a kettle feels like a risk. Armwise starts you at one pound and does the workout with you. The weight goes up by half a pound, and only while your arm feels the same as usual.</p><div class="row">${button('start', 'Try a workout', 'main')}<a class="button" href="${me?.connected ? '#setup' : '/api/login'}">${me?.connected ? 'Set up my own' : 'Connect Hevy'}</a></div></div><div class="live" aria-hidden="true">${figure('curl')}</div></section>`
+const evidence = () => `<section class="why"><div><h2>Where the plan comes from</h2><p>In 2009, researchers published a trial with 141 women who had a swollen arm. Half of them lifted weights for a year. They started at a pound or less and went up slowly.</p><p><a href="/plan.html">Read the whole plan</a></p></div><div class="bars"><h3>Women who had a flare-up in that year</h3><p><span style="--w:14"></span><b>14%</b> of the women who lifted</p><p><span class="grey" style="--w:29"></span><b>29%</b> of the women who didn't</p></div></section>`
+const hero = () => `<section class="hero"><div><h1>How much can you lift after breast cancer?</h1>${ui.flash ? `<p class="alert">${esc(ui.flash)}</p>` : ''}<p>Cancer treatment can leave your arm swollen. Armwise does a short dumbbell workout with you, and you start at one pound. If your arm still feels the same as usual a week later, you go up by half a pound.</p><div class="row">${button('start', 'Try a workout', 'main')}<a class="button" href="${me?.connected ? '#setup' : '/api/login'}">${me?.connected ? 'Set up my own' : 'Connect Hevy'}</a></div></div><div class="live" aria-hidden="true">${figure('curl')}</div></section>`
 function today() {
   if (!$('.today')) main.innerHTML = '<div id="top"></div><div class="today"><section class="card" aria-live="polite"><div class="in"></div></section><section class="shelf"></section></div><div id="end"></div>'
-  put('#top', isRuth() ? hero() + '<p class="lead"><b>Example: Ruth.</b> She is made up. Eleven weeks ago she started at 1 lb.</p>' : s.mode === 'try' ? '<p class="lead"><b>Test mode.</b> The time jumps are made up, and the weights in your Hevy routine really change. <a href="#setup">Set it up for yourself</a></p>' : '')
+  put('#top', isRuth() ? hero() + '<p class="lead"><b>Example: Ruth.</b> She is made up. Eleven weeks ago she started at 1 lb.</p>' : s.mode === 'try' ? '<p class="lead"><b>Test mode.</b> You can skip ahead in time here. The weights in your Hevy routine really change. <a href="#setup">Set it up for yourself</a></p>' : '')
   put('.card .in', card(), true); put('.shelf', shelf()); put('#end', isRuth() ? evidence() : '')
 }
 function chart(e) {
@@ -225,7 +225,7 @@ function record() {
   <section><h2>Weights</h2>${done ? `<div class="multi">${s.exercises.map(chart).join('')}</div>` : '<p>They show up here after your first workout.</p>'}${worse.length ? '<p class="soft">A red dot is a day when the arm was worse.</p>' : ''}</section>
   <section><h2>Arm size in cm</h2>${grown.length ? `<p class="alert">The ${side} arm measures ${Math.round(grown[0].arm * 100)}% more than the first time, and the other arm didn't grow with it. In the trial, a rise of 5% was a reason to see a lymphedema therapist.</p>` : ''}${list.length ? `<div class="wide"><table><thead><tr><th>Date</th>${FIELDS.map(f => `<th>${f[1]}</th>`).join('')}</tr></thead><tbody>${list.map(m => `<tr><td>${date(m.date)}</td>${FIELDS.map(f => `<td>${num(m[f[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p>Nothing measured yet.</p>'}
   ${isRuth() ? '' : `<form id="size" class="noprint"><h3>Measure once a month</h3><div class="measure">${ARM}<p>Put a soft tape around both arms at the same two places every time, for example 10 cm above and 10 cm below the elbow.</p></div><div class="grid">${FIELDS.map(([k, t]) => `<label>${t}<input type="number" name="${k}" min="10" max="90" step="0.1" inputmode="decimal"></label>`).join('')}</div><label class="tick"><input type="checkbox" name="consent"><span>Armwise may save these sizes, which are health data, in my Hevy body measurements.</span></label><button>Save in Hevy</button></form>`}</section>
-  <p class="printonly">Rule: up by ${W(s.step)} after two workouts with every set of ten, one week at the same weight, and an arm that feels as usual. Lighter or left out when the arm gets worse. Source: PAL trial, PMC2730488 and PMC5738921.${isRuth() ? ' Ruth and her numbers are made up.' : ''}</p></div>`
+  <p class="printonly">A weight goes up by ${W(s.step)} after two full workouts and at least a week, if the arm feels as usual. If the arm gets worse, the exercise gets lighter or is left out. Source: PAL trial, PMC2730488 and PMC5738921.${isRuth() ? ' Ruth and her numbers are made up.' : ''}</p></div>`
 }
 
 /* Setup: one question on each screen */
@@ -235,15 +235,15 @@ const path = () => (setup.ok === 'try' ? ['ok', 'unit'] : ['ok', 'arm', ...(setu
 function setupPage() {
   setup ||= blank(); const d = setup, i = path().indexOf(d.step), pick = (k, v, t, sub = '') => `<button class="choice" data-set="${k}" data-v="${v}" aria-pressed="${String(d[k]) === String(v)}"><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</button>`
   const body = {
-    ok: () => `<h1>Has your doctor or therapist said you can lift weights?</h1><div class="choices">${pick('ok', 'yes', 'Yes')}${pick('ok', 'no', 'Not yet')}${pick('ok', 'try', "I'm only testing Armwise", 'For judges and the curious. It adds one routine to your Hevy.')}</div>${d.ok === 'no' ? '<p class="alert">Please ask them first. You can print <a href="/plan.html">the plan</a> and take it with you.</p>' : ''}`,
+    ok: () => `<h1>Has your doctor or therapist said you can lift weights?</h1><div class="choices">${pick('ok', 'yes', 'Yes')}${pick('ok', 'no', 'Not yet')}${pick('ok', 'try', "I'm only testing Armwise", 'Choose this if you are a judge. It adds one routine to your Hevy.')}</div>${d.ok === 'no' ? '<p class="alert">Please ask them first. You can print <a href="/plan.html">the plan</a> and take it with you.</p>' : ''}`,
     arm: () => `<h1>Which arm was treated?</h1><div class="choices">${pick('arm', 'left', 'Left')}${pick('arm', 'right', 'Right')}${pick('arm', 'both', 'Both')}</div>`,
     old: () => `<h1>Your Hevy already has an Armwise workout.</h1><div class="choices">${pick('use', true, 'Carry on with it', esc(names(Object.entries(d.old).map(([k, w]) => `${EXERCISES.find(e => e.key === k).name.toLowerCase()} ${W(w, d.unit)}`))))}${pick('use', false, `Start again at ${W(UNITS[d.unit].start, d.unit)}`)}</div>`,
-    unit: () => `<h1>What do your weights say?</h1><div class="choices">${pick('unit', 'lb', 'Pounds', 'You start with 1 lb.')}${pick('unit', 'kg', 'Kilograms', 'You start with 0.25 kg.')}</div>`,
+    unit: () => `<h1>Are your weights in pounds or kilograms?</h1><div class="choices">${pick('unit', 'lb', 'Pounds', 'You start with 1 lb.')}${pick('unit', 'kg', 'Kilograms', 'You start with 0.25 kg.')}</div>`,
     goal: () => `<h1>What do you want to lift again?</h1><div class="choices pics">${THINGS.filter(t => !t.rare && !['soup', 'melon'].includes(t.id)).map(t => `<button class="choice" data-set="goal" data-v="${t.id}" aria-pressed="${d.goal === t.id}">${art(t.id)}<b>${Cap(t.name)}</b></button>`).join('')}</div><details ${d.own ? 'open' : ''}><summary>Something else</summary><div class="add"><label>What is it?<input id="on" maxlength="40" value="${esc(d.own?.name || '')}"></label><label>Weight in ${d.unit}<input id="ow" type="number" min="0.1" max="200" step="any" inputmode="decimal" value="${d.own?.w || ''}"></label><label class="tick"><input id="ot" type="checkbox" ${d.own?.two ? 'checked' : ''}><span>I need both arms for it</span></label></div></details>`,
-    days: () => `<h1>Which two days suit you?</h1><p>The women in the trial trained twice a week, with rest in between.</p><div class="choices week">${[1, 2, 3, 4, 5, 6, 0].map(n => `<button class="choice" data-day="${n}" aria-pressed="${d.days.includes(n)}"><b>${DAYS[n].slice(0, 3)}</b></button>`).join('')}</div>`,
+    days: () => `<h1>Which two days suit you?</h1><p>Leave at least one day between them.</p><div class="choices week">${[1, 2, 3, 4, 5, 6, 0].map(n => `<button class="choice" data-day="${n}" aria-pressed="${d.days.includes(n)}"><b>${DAYS[n].slice(0, 3)}</b></button>`).join('')}</div>`,
   }[d.step]()
   const last = i === path().length - 1, free = { ok: d.ok && d.ok !== 'no', arm: d.arm, old: true, unit: true, goal: true, days: d.days.length === 2 && ![1, 6].includes(Math.abs(d.days[0] - d.days[1])) }[d.step]
-  return `<div class="setup"><p class="soft">Step ${i + 1} of ${d.ok ? path().length : 5}</p>${trouble ? `<p class="alert" role="alert">${esc(trouble)}</p>` : ''}${body}${d.step === 'days' && !free ? '<p class="soft">Choose two days that are not next to each other.</p>' : ''}<div class="row">${`<button class="main" data-do="${last && d.ok ? 'begin' : 'forward'}" ${free && !busy ? '' : 'disabled'}>${busy ? 'Putting it in Hevy' : last && d.ok ? 'Put my workout in Hevy' : 'Next'}</button>`}${i ? button('backward', 'Back', 'plain') : ''}</div></div>`
+  return `<div class="setup"><p class="soft">Step ${i + 1} of ${d.ok ? path().length : 5}</p>${trouble ? `<p class="alert" role="alert">${esc(trouble)}</p>` : ''}${body}<div class="row">${`<button class="main" data-do="${last && d.ok ? 'begin' : 'forward'}" ${free && !busy ? '' : 'disabled'}>${busy ? 'Putting it in Hevy' : last && d.ok ? 'Put my workout in Hevy' : 'Next'}</button>`}${i ? button('backward', 'Back', 'plain') : ''}</div></div>`
 }
 function forward() {
   const d = setup
@@ -276,7 +276,7 @@ async function begin() {
     s = await toHevy(n); ui = {}; setup = null; keep(); busy = false; location.hash = trying ? '#today' : '#ready'
   } catch (e) { busy = false; failed(e); draw(); scrollTo({ top: 0 }) }
 }
-const ready = () => `<div class="setup"><h1>Your workout is in Hevy.</h1><p>Before you start, walk around for a few minutes to warm up, and put on your sleeve if you have one.</p><div class="row"><button class="main" data-do="start">Start the workout</button>${s.days?.length ? '<button data-do="calendar">Add the days to my calendar</button>' : ''}</div><p><a href="#today">Later</a></p></div>`
+const ready = () => `<div class="setup"><h1>Your workout is in Hevy.</h1><p>You need light dumbbells, and ${s.unit === 'lb' ? 'half-pound' : '250 g'} wrist weights for the steps in between.</p><p>Before you start, walk around for a few minutes to warm up, and put on your sleeve if you have one.</p><div class="row"><button class="main" data-do="start">Start the workout</button>${s.days?.length ? '<button data-do="calendar">Add the days to my calendar</button>' : ''}</div><p><a href="#today">Later</a></p></div>`
 function calendar() {
   const code = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'], two = n => String(n).padStart(2, '0'), stamp = d => `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}`
   const event = (id, shift, hour, title, text) => { const l = s.days.map(d => (d + shift) % 7), d = new Date(); while (!l.includes(d.getDay())) d.setDate(d.getDate() + 1); return ['BEGIN:VEVENT', `UID:${id}-armwise`, `DTSTAMP:${stamp(new Date())}T000000Z`, `DTSTART:${stamp(d)}T${two(hour)}0000`, 'DURATION:PT30M', `RRULE:FREQ=WEEKLY;BYDAY=${l.map(x => code[x]).join()}`, `SUMMARY:${title}`, `DESCRIPTION:${text}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'] }
@@ -296,7 +296,9 @@ function settings() {
   <div class="row"><button class="main" data-do="keepedit" ${busy || !e.days.length ? 'disabled' : ''}>${busy ? 'Saving in Hevy' : 'Save'}</button><a class="button" href="#today">Cancel</a></div>
   <section class="data"><h2>Your data</h2><p>Your answers about your arm are only in this browser. Save a copy before you change phones.</p><div class="row"><button data-do="copy">Save a copy</button><button data-do="open">Open a copy</button></div>${forget()}<input type="file" id="file" accept="application/json" hidden></section></div>`
 }
-const forget = () => `<p><button class="plain" data-do="forget">Delete my answers and disconnect</button></p>`
+// Kept in the state, because the page can be drawn again between the two presses.
+const SURE = { me: "Press again to delete them. This can't be undone.", try: 'Press again to end it' }
+const forget = () => `<p><button class="plain" data-do="forget">${ui.sure ? SURE.me : 'Delete my answers and disconnect'}</button></p>`
 async function keepEdit() {
   const e = ui.edit, n = structuredClone(s), t = iso(); delete n.undo; let moved = false
   for (const x of s.exercises) { const p = n.plan[x.key], w = e.w[x.key]; if (p.w !== w) { moved = true; n.plan[x.key] = { ...p, w, since: t, calm: p.calm === null ? null : Math.min(p.calm, w) } } }
@@ -320,7 +322,7 @@ const page = () => location.hash.slice(1) || 'today'
 function draw() {
   if (!s) return; const p = page(), own = me?.connected && !isRuth()
   document.querySelectorAll('nav a').forEach(a => (a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
-  $('#who').innerHTML = own ? (isMe() ? '<a href="#settings">Settings</a>' : '<button class="plain" data-do="forget">End the test</button>') : me?.connected ? '<a href="#setup">Set up</a>' : '<a href="/api/login">Connect Hevy</a>'
+  $('#who').innerHTML = own ? (isMe() ? '<a href="#settings">Settings</a>' : `<button class="plain" data-do="forget">${ui.sure ? SURE.try : 'End the test'}</button>`) : me?.connected ? '<a href="#setup">Set up</a>' : '<a href="/api/login">Connect Hevy</a>'
   if (p === 'setup' && me?.connected) main.innerHTML = setupPage()
   else if (p === 'settings' && isMe()) main.innerHTML = settings()
   else if (p === 'ready' && isMe()) main.innerHTML = ready()
@@ -341,7 +343,7 @@ const does = {
   backward: () => { setup.step = path()[path().indexOf(setup.step) - 1]; trouble = ''; draw() }, keepedit: keepEdit, print: () => print(),
   copy: () => { const { undo, ...o } = s; file('armwise-copy.json', 'application/json', JSON.stringify(o)) }, open: () => $('#file').click(),
   forget: b => {
-    if (!ui.sure) { ui.sure = true; b.textContent = isMe() ? "Press again to delete them. This can't be undone." : 'Press again to end it'; return }
+    if (!ui.sure) { ui.sure = true; b.textContent = SURE[s.mode]; return }
     const k = store(), h = half(); api('logout', {}).catch(() => {}).then(() => { localStorage.removeItem(k); localStorage.removeItem(h); hint(null); me = { connected: false }; ui = {}; found = null; first(); location.hash = '#today'; draw(); say('Done. You can delete the Armwise routine in Hevy.') })
   },
 }

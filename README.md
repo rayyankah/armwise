@@ -8,7 +8,7 @@ Try it without an account: https://armwise-app.vercel.app
 
 ## Why
 
-Treating breast cancer can leave the arm with lasting swelling, called lymphedema. In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They followed a slow plan and only added weight while the arm stayed calm. Lifters usually take bigger steps: in 18 public gym logs that I checked, 99% of 1,085 weight increases were larger than a pound.
+Treating breast cancer can leave the arm with lasting swelling, called lymphedema. In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They started very light and added weight slowly, and only if the arm had not got worse. Lifters usually take bigger steps: in 18 public gym logs that I checked, 99% of 1,085 weight increases were larger than a pound.
 
 In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13077146/), a 47-year-old user asked: "how do you increase the weights? How much can I lift?"
 
@@ -21,14 +21,14 @@ In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13
 5. **Go lighter when the arm is worse.** You pick the exercises that may have caused it, and those go back to the last weight that was fine. You can also stop in the middle of a workout.
 6. **Show your therapist.** The progress page has every weight, every bad day and both arm sizes, and it prints on one page.
 
-A row of everyday things fills up as the weights rise: a tin of soup, a full mug, a kettle, a bag of shopping, a grandchild. When you have lifted the real one at home, you mark it, and Armwise plays your weeks from the first weight to this one.
+A row of everyday things fills up as the weights rise: a tin of soup, a full mug, a kettle, a bag of shopping, a grandchild. When you have lifted the real one at home, you mark it, and Armwise shows how your weights rose until you got there.
 
 ## The rule
 
 | What happened | What Armwise does | Where the rule comes from |
 |---|---|---|
 | Start | 1 lb (0.25 kg for people who use kilograms) or no weight | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/) |
-| Two sessions with every set of ten, a week at this weight, an arm that feels as usual | Half a pound more (250 g for people who use kilograms) | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/), [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC5738921/) |
+| Two full workouts and at least a week at this weight, and the arm feels as usual | Half a pound more (250 g for people who use kilograms) | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/), [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC5738921/) |
 | The arm is worse | The exercise gets lighter or is left out until the arm is back to usual | PAL protocol |
 | Still worse after a week | "Call your lymphedema therapist" | PAL protocol |
 | Fever, or hot red skin | Everything stops, and it says to call a doctor that day | [NHS](https://www.nhs.uk/conditions/lymphoedema/) |
@@ -42,7 +42,7 @@ You need Node 20 or newer. There is nothing to install.
 
 ```
 npm start          then open http://localhost:3000
-npm test           36 tests for the rule and the server
+npm test           37 tests for the rule and the server
 npm run prove      the 5,000 half years, about a minute
 ```
 

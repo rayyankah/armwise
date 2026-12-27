@@ -1,6 +1,6 @@
 // The workout itself. One exercise at a time: the figure sets the pace, the voice counts, and the page fills up with every repetition.
 import { figure, pose, lift, MOVES, REP } from './figure.js'
-import { art, equals } from './things.js'
+import { art, equals, hold } from './things.js'
 import { speak, stop, wake, sound, setSound } from './voice.js'
 
 const REST = 60, LEAD = 3000, REPS = 10
@@ -31,10 +31,10 @@ export function play({ list, unit, who, say, end, leave, saved, keep, example, c
   const save = () => keep?.(g)
 
   function ready() {
-    phase = 'ready'; clock = 0; count = 0; paused = false; const e = now(), m = match(e.w)
+    phase = 'ready'; clock = 0; count = 0; paused = false; const e = now(), m = match(e.w), tip = hold(e.w, unit)
     $('.where').textContent = `Exercise ${g.i + 1} of ${list.length}`
     $('.show').innerHTML = figure(e.key); level(0)
-    tell(`<h2>${esc(e.name)}</h2><p class="load"><b>${say(e.w)}</b>${e.w ? ' in each hand' : ''}</p><p>${MOVES[e.key].how}</p>${m.name ? `<p class="like">${art(m.id)}<span>That's about ${m.name}.</span></p>` : ''}`)
+    tell(`<h2>${esc(e.name)}</h2><p class="load"><b>${say(e.w)}</b>${e.w ? ' in each hand' : ''}</p><p>${MOVES[e.key].how}</p>${tip ? `<p>${tip}</p>` : m.name ? `<p class="like">${art(m.id)}<span>That's about ${m.name}.</span></p>` : ''}`)
     buttons(`<button class="main" data-p="go">${g.i || g.set ? 'Start this one' : 'Start'}</button>${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`)
     focus('[data-p=go]')
   }
