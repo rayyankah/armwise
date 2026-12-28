@@ -2,7 +2,7 @@
 
 You don't need lymphedema, and you don't need workouts in your Hevy account.
 
-1. Open https://armwise-app.vercel.app with the sound on. Ruth is made up. Press **Try a workout**, then **Start**, and do a few repetitions with her.
+1. Open https://armwise-app.vercel.app with the sound on. Ruth is fictional. Press **Try a workout**, **I'm warm** and **Start**, and do a few repetitions with her. Press **Too heavy** to see the next set get lighter.
 2. Press **Skip to the end** to see what she lifted, then **Done**.
 3. Press **Go to the next day**, then **Same as usual**. Her next workout is half a pound heavier. Press **She lifts a full kettle at home** to see how she got there.
 4. Press **Connect Hevy**, allow access, and choose **I'm only testing Armwise**. This adds one routine to your Hevy, called Armwise, at 1 lb.

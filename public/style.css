@@ -63,7 +63,7 @@ summary { cursor: pointer; min-height: 44px; padding: 10px 0; color: var(--soft)
 .load b { font: 800 34px var(--head); letter-spacing: -.02em } .like { display: flex; align-items: center; gap: 12px } .like svg { width: 40px }
 .count { font: 800 clamp(96px, 19vh, 170px)/1 var(--head) !important; letter-spacing: -.05em; margin: 0 0 6px; font-variant-numeric: tabular-nums } .count span { display: inline-block; animation: pop .26s var(--slow) } .count [data-left] { animation: none }
 .tens { display: grid; grid-template-columns: repeat(10, minmax(0, 40px)); gap: 6px; margin: 0 } .tens i { opacity: .16; transition: opacity .2s, transform .35s var(--slow); transform: scale(.82) } .tens i.on { opacity: 1; transform: none } .tens svg, .wall svg { display: block; width: 100% }
-.pbar { justify-content: center; margin: 0; padding-top: 12px } .pbar .plain { padding: 0 6px }
+.pbar { justify-content: center; margin: 0; padding-top: 12px } .pbar .plain { padding: 0 6px } .more .plain { text-align: left; justify-content: flex-start }
 .player button:not(.plain):not(.main) { background: rgba(255, 255, 255, .72) }
 .ended { grid-template-rows: auto minmax(0, 1fr) auto } .ended .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) }
 .sum p { font-size: clamp(20px, 2.6vw, 28px); margin: 0 } .sum h2 { font-size: clamp(42px, 6.4vw, 82px); line-height: .98; letter-spacing: -.035em; margin: 4px 0 10px } .sum .times { font: 700 clamp(26px, 3.4vw, 40px)/1.1 var(--head) } .sum .times b { font: 800 clamp(60px, 9vw, 118px)/1 var(--head); letter-spacing: -.045em; font-variant-numeric: tabular-nums }
@@ -112,3 +112,4 @@ footer { border-top: 1px solid var(--line); padding-block: 18px 32px; font-size:
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important } }
 @media print { header, footer, .noprint, button { display: none !important } main { max-width: none; padding: 0 } body { font-size: 12pt } .record { gap: 18pt; padding: 0 } .multi { grid-template-columns: repeat(3, 1fr) } .printonly { display: block !important } }
 .printonly { display: none }
+.legs .thin { stroke-width: 14 } .legs .far polyline { fill: none } .legs .soft-arm, .legs .soft-leg { opacity: .3 } .legs .far .thin { opacity: .16 } .legs .leg { stroke-width: 22 }

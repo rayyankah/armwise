@@ -1,7 +1,7 @@
 // Counts out loud, because nobody can look at a screen while lying on their back with two weights.
 let on = localStorage.getItem('armwise:sound') !== 'off', ctx = null
 const clips = {}
-export const NAMES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'ready', 'rest', 'last', 'done']
+export const NAMES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'ready', 'rest', 'stretch', 'next', 'done']
 export const sound = () => on
 export function setSound(v) { on = v; try { localStorage.setItem('armwise:sound', v ? 'on' : 'off') } catch {} ; if (!v) stop() }
 // Browsers allow sound only after a press, so this runs from the start button.

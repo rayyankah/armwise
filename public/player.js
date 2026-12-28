@@ -1,20 +1,25 @@
 // The workout itself. One exercise at a time: the figure sets the pace, the voice counts, and the page fills up with every repetition.
-import { figure, pose, lift, MOVES, REP } from './figure.js'
+import { figure, pose, lift, MOVES, REP, BODY, body, bodyPose, dip, STRETCHES } from './figure.js'
 import { art, equals, hold } from './things.js'
 import { speak, stop, wake, sound, setSound } from './voice.js'
 
-const REST = 60, LEAD = 3000, REPS = 10
+const REST = 60, LEAD = 3000, REPS = 10, WARM = 600, HOLD = 30, mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`
+const DOT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/></svg>'
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
-/* list: [{ key, name, w, sets }], who: 'Ruth' or '', say: weight => text, end: result => void, leave: () => void, saved: an unfinished workout */
-export function play({ list, unit, who, say, end, leave, saved, keep, example, closed }) {
+/* list: [{ key, name, w, sets, leg }], step: how much lighter "Too heavy" makes a weight, warm: start with the warm-up, who: 'Ruth' or '', say: weight => text, end: result => void, leave: () => void, saved: an unfinished workout */
+export function play({ list, unit, step: less, who, say, end, leave, saved, keep, example, closed, warm }) {
   const box = document.createElement('div'), back = document.activeElement
   box.className = 'player'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Workout')
   document.body.append(box); document.body.classList.add('locked'); const under = [...document.body.children].filter(e => e !== box && e.tagName !== 'SCRIPT'); under.forEach(e => { e.inert = true })
-  const total = list.reduce((n, e) => n + e.sets, 0) * REPS
-  let g = saved || { i: 0, set: 0, start: new Date().toISOString(), done: Object.fromEntries(list.map(e => [e.key, []])), hurt: [] }
+  if (saved?.keys) list = saved.keys.map(k => list.find(e => e.key === k)).filter(Boolean)
+  let total = list.reduce((n, e) => n + e.sets, 0) * REPS
+  let g = saved || { i: 0, set: 0, start: new Date().toISOString(), done: Object.fromEntries(list.map(e => [e.key, []])), hurt: [], lighter: {} }
+  g.lighter ||= {}; for (const e of list) if (g.lighter[e.key] !== undefined) e.w = g.lighter[e.key]
+  let turn = 0 // which stretch
   let phase = 'ready', clock = 0, count = 0, spoken = 0, paused = false, prev = 0, raf = 0, lock = null, asking = false
-  const $ = q => box.querySelector(q), now = () => list[g.i], sets = () => list.flatMap(e => g.done[e.key].map(x => ({ ...x, key: e.key })))
+  const $ = q => box.querySelector(q), now = () => list[g.i], sets = () => Object.entries(g.done).flatMap(([key, l]) => l.map(x => ({ ...x, key })))
+  for (const e of list) if (e.leg) e.low = !!BODY[e.key].low
   const reps = () => sets().reduce((n, x) => n + x.reps, 0)
   const match = w => equals([{ w, reps: 1 }], unit)
 
@@ -30,35 +35,60 @@ export function play({ list, unit, who, say, end, leave, saved, keep, example, c
   const tell = html => { const t = $('.tell'); t.innerHTML = html; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in') }
   const save = () => keep?.(g)
 
+  const drawn = e => (e.leg ? body(e.key) : figure(e.key))
+  // Both trials began every session with ten minutes of easy movement.
+  function warmup() {
+    phase = 'warm'; clock = 0; $('.where').textContent = 'Warm-up'; $('.show').innerHTML = body('walk')
+    tell(`<h2>Warm up first</h2><p class="count small"><span data-left>${mmss(WARM)}</span></p><p>Walk on the spot, or go for a short walk.</p>`)
+    buttons(`<button class="main" data-p="warm">I'm warm</button>${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`); focus('[data-p=warm]')
+  }
+  // They ended with stretches of 30 seconds.
+  function stretch() {
+    phase = 'cool'; clock = 0; const t = STRETCHES[turn]; $('.where').textContent = `Stretch ${turn + 1} of ${STRETCHES.length}`; $('.show').innerHTML = body(t.key)
+    tell(`<h2>${t.name}</h2><p class="count small"><span data-left>${mmss(HOLD)}</span></p><p>${t.how}</p>`)
+    buttons(`<button class="main" data-p="stretched">${turn + 1 < STRETCHES.length ? 'Next stretch' : 'Done'}</button>${turn + 1 < STRETCHES.length ? '<button class="plain" data-p="cooled">Skip the stretches</button>' : ''}`); focus('[data-p=stretched]')
+  }
+  const stretched = () => { turn++; if (turn < STRETCHES.length) { speak('next'); stretch() } else finish() }
+  const over = () => (sets().length ? (speak('stretch'), turn = 0, stretch()) : finish())
   function ready() {
-    phase = 'ready'; clock = 0; count = 0; paused = false; const e = now(), m = match(e.w), tip = hold(e.w, unit)
+    phase = 'ready'; clock = 0; count = 0; paused = false; const e = now(), m = match(e.w), tip = e.leg ? '' : hold(e.w, unit)
     $('.where').textContent = `Exercise ${g.i + 1} of ${list.length}`
-    $('.show').innerHTML = figure(e.key); level(0)
-    tell(`<h2>${esc(e.name)}</h2><p class="load"><b>${say(e.w)}</b>${e.w ? ' in each hand' : ''}</p><p>${MOVES[e.key].how}</p>${tip ? `<p>${tip}</p>` : m.name ? `<p class="like">${art(m.id)}<span>That's about ${m.name}.</span></p>` : ''}`)
+    $('.show').innerHTML = drawn(e); level(0)
+    if (e.leg) tell(`<h2>${esc(e.name)}</h2><p class="load"><b>No weights</b></p><p>${BODY[e.key].how}</p>`)
+    else tell(`<h2>${esc(e.name)}</h2><p class="load"><b>${say(e.w)}</b>${e.w ? ' in each hand' : ''}</p><p>${MOVES[e.key].how}</p>${tip ? `<p>${tip}</p>` : m.name ? `<p class="like">${art(m.id)}<span>That's about ${m.name}.</span></p>` : ''}`)
     buttons(`<button class="main" data-p="go">${g.i || g.set ? 'Start this one' : 'Start'}</button>${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`)
     focus('[data-p=go]')
   }
   function go() {
     phase = 'go'; clock = -LEAD; count = 0; spoken = 0; paused = false; const e = now(); speak('ready')
-    if (!$('.figure')) $('.show').innerHTML = figure(e.key)
-    tell(`<h2>${esc(e.name)}</h2><p class="soft">Set ${g.set + 1} of ${e.sets}, ${say(e.w)}</p><p class="count" data-n aria-label="Repetitions"><span>Ready</span></p><p class="tens">${Array.from({ length: REPS }, () => `<i>${art(match(e.w).id || 'apple')}</i>`).join('')}</p>`)
-    buttons(`<button data-p="pause">Pause</button><button data-p="set">Finish this set</button><button class="plain" data-p="hurt">My arm feels worse</button>${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`)
+    if (!$('.figure')) $('.show').innerHTML = drawn(e)
+    tell(`<h2>${esc(e.name)}</h2><p class="soft">Set ${g.set + 1} of ${e.sets}${e.leg ? '' : `, ${say(e.w)}`}</p><p class="count" data-n aria-label="Repetitions"><span>Ready</span></p><p class="tens">${Array.from({ length: REPS }, () => `<i>${e.leg ? DOT : art(match(e.w).id || 'apple')}</i>`).join('')}</p>`)
+    going()
+  }
+  // While she lifts there are only the buttons that she may need at once. Finishing early is behind the pause.
+  const going = () => { const e = now(); buttons(paused ? `<button class="main" data-p="pause">Carry on</button><button data-p="set">Finish this set</button>` : `<button data-p="pause">Pause</button>${e.w ? '<button data-p="heavy">Too heavy</button>' : ''}<button class="plain" data-p="hurt">My arm feels worse</button>${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`) }
+  // The set ends here, and the next one is a step lighter.
+  function heavy() {
+    const e = now(), was = e.w; e.w = g.lighter[e.key] = Math.max(0, +(e.w - less).toFixed(4)); if (count) g.done[e.key].push({ w: was, reps: count }), g.set++; stop()
+    if (g.set >= e.sets) { g.i++; g.set = 0 }
+    save(); level(0); if (g.i >= list.length) return over(); rest(0, { e, was })
   }
   function number(n) {
     count = n; const c = $('[data-n]'); if (!c) return
     c.innerHTML = `<span>${n}</span>`; box.querySelectorAll('.tens i').forEach((e, i) => e.classList.toggle('on', i < n)); level(n)
   }
   function finishSet(n) {
-    const e = now(); if (n) g.done[e.key].push({ w: e.w, reps: n }); g.set++; stop()
+    const e = now(); if (n) g.done[e.key].push({ w: e.leg ? null : e.w, reps: n }); g.set++; stop()
     if (g.set >= e.sets) { g.i++; g.set = 0 }
-    save(); level(0); if (g.i >= list.length) return finish(); rest(n)
+    save(); level(0); if (g.i >= list.length) return over(); rest(n)
   }
-  function rest(n) {
+  function rest(n, eased) {
     phase = 'rest'; clock = 0; paused = false; speak('rest'); const e = now()
     $('.where').textContent = g.set ? `Exercise ${g.i + 1} of ${list.length}` : `Next: ${e.name.toLowerCase()}`
-    tell(`<h2>Rest</h2><p class="count"><span data-left>${REST}</span></p><p>${g.set ? `Then set ${g.set + 1} of ${e.sets}, ${say(e.w)}.` : `Then ${e.name.toLowerCase()} with ${say(e.w)}.`}</p>`)
+    const tip = eased && eased.e === e ? hold(e.w, unit) : ''
+    tell(`<h2>${eased ? `${say(eased.was)} was too heavy.` : 'Rest'}</h2><p class="count"><span data-left>${REST}</span></p><p>${eased && eased.e === e ? `Then ${e.name.toLowerCase()} again with ${say(e.w)}. ${tip}` : g.set ? `Then set ${g.set + 1} of ${e.sets}${e.leg ? '' : `, ${say(e.w)}`}.` : `Then ${e.name.toLowerCase()}${e.leg ? ' without weights' : ` with ${say(e.w)}`}.`}</p>`)
     buttons(`<button class="main" data-p="next">I'm ready</button>${n ? '<button class="plain" data-p="fewer">I did fewer than ' + n + '</button>' : ''}<button class="plain" data-p="hurt">My arm feels worse</button>${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`)
-    $('.show').innerHTML = figure(e.key); focus('[data-p=next]')
+    $('.show').innerHTML = drawn(e); focus('[data-p=next]')
   }
   const next = () => (g.set ? go() : ready())
   function fewer() {
@@ -67,27 +97,33 @@ export function play({ list, unit, who, say, end, leave, saved, keep, example, c
     const b = $('[data-p=fewer]'); if (!last.reps) b.remove(); else b.textContent = `${last.reps} counted. Fewer?`
   }
   function hurt() {
-    asking = true; paused = true; stop(); const e = phase === 'rest' && !g.set ? list[g.i - 1] : now()
-    tell(`<h2>Put the weights down.</h2><p>Does the arm feel heavier, tighter or more swollen than usual?</p><p>If you have a fever or your skin is hot and red, stop here and call a doctor today.</p>`)
-    buttons(`<button class="main" data-p="drop" data-key="${e.key}">Leave out ${esc(e.name.toLowerCase())}</button><button data-p="stop" data-key="${e.key}">End the workout</button><button class="plain" data-p="carry">Carry on</button>`)
-    focus('[data-p=drop]')
+    asking = true; paused = true; stop(); const e = phase === 'rest' && !g.set ? list[g.i - 1] : now(), arm = e.leg ? [...list.slice(0, g.i)].reverse().find(x => !x.leg) : e, legs = list.slice(g.i).some(x => x.leg), key = arm?.key || ''
+    tell(`<h2>${e.leg ? 'Stop for a moment.' : 'Put the weights down.'}</h2><p>Does the arm feel heavier, tighter or more swollen than usual?</p><p>If you have a fever or your skin is hot and red, stop here and call a doctor today.</p>`)
+    buttons(`${legs ? `<button class="main" data-p="legs" data-key="${key}">Only my legs today</button>` : ''}${e.leg ? '' : `<button class="${legs ? '' : 'main'}" data-p="drop" data-key="${key}">Leave out ${esc(e.name.toLowerCase())}</button>`}<button data-p="stop" data-key="${key}">End the workout</button><button class="plain" data-p="carry">Carry on</button>`)
+    focus('.pbar .main')
   }
-  function drop(key) { asking = false; if (!g.hurt.includes(key)) g.hurt.push(key); if (now()?.key === key) { g.i++; g.set = 0 } save(); if (g.i >= list.length) finish(); else ready() }
+  // In the home trial the arm exercises stopped until the arm was better, and the rest of the session went on.
+  function legsOnly(key) {
+    asking = false; paused = false; if (key && !g.hurt.includes(key)) g.hurt.push(key); const e = now(); if (!e.leg) g.set = 0
+    for (let i = list.length - 1; i >= g.i; i--) if (!list[i].leg) list.splice(i, 1)
+    g.keys = list.map(e => e.key); total = list.reduce((n, x) => n + x.sets, 0) * REPS; save(); if (g.i >= list.length) over(); else ready()
+  }
+  function drop(key) { asking = false; if (!g.hurt.includes(key)) g.hurt.push(key); if (now()?.key === key) { g.i++; g.set = 0 } save(); if (g.i >= list.length) over(); else ready() }
 
   function finish() {
     phase = 'end'; stop(); const all = sets(); if (!all.length) { keep?.(null); return close(() => leave(g.hurt)) }
-    speak('done'); const r = equals(all, unit), n = r.times
+    speak('done'); const r = equals(all, unit), leg = all.filter(x => x.w === null).reduce((n, x) => n + x.reps, 0), n = r.times || leg
     box.classList.add('ended'); box.style.setProperty('--level', 1)
     $('.where').textContent = ''; $('[data-p=leave]').remove(); $('[data-p=sound]').remove()
-    $('.stage').innerHTML = `<div class="sum"><p>${who ? `${esc(who)} lifted` : 'You lifted'}${r.name ? ' the weight of' : ' both arms'}</p>${r.name ? `<h2 tabindex="-1">${r.name}</h2>` : ''}<p class="times"><b data-times>0</b> times</p></div><div class="wall" aria-hidden="true">${Array.from({ length: n }, () => `<i>${art(r.id || 'apple')}</i>`).join('')}</div>`
+    $('.stage').innerHTML = `<div class="sum">${r.times ? `<p>${who ? `${esc(who)} lifted` : 'You lifted'}${r.name ? ' the weight of' : ' both arms'}</p>${r.name ? `<h2 tabindex="-1">${r.name}</h2>` : ''}<p class="times"><b data-times>0</b> times</p>${leg ? `<p>and did ${leg} repetitions for ${who ? 'her' : 'your'} legs.</p>` : ''}` : `<p>${who ? `${esc(who)}'s` : 'Your'} legs did</p><p class="times"><b data-times>0</b> repetitions</p>`}</div><div class="wall" aria-hidden="true">${Array.from({ length: n }, () => `<i>${r.times ? art(r.id || 'apple') : DOT}</i>`).join('')}</div>`
     buttons('<button class="main" data-p="close">Done</button>')
     const icons = [...box.querySelectorAll('.wall i')], still = matchMedia('(prefers-reduced-motion:reduce)').matches, t0 = performance.now(), long = still ? 1 : 2200
     const run = t => { const k = Math.min(1, (t - t0) / long), m = Math.round(n * (1 - (1 - k) ** 2)); $('[data-times]').textContent = m; for (let i = 0; i < m; i++) icons[i].classList.add('on'); if (k < 1 && box.isConnected) requestAnimationFrame(run); else focus('[data-p=close]') }
     requestAnimationFrame(run); keep?.(null)
-    end({ start: g.start, end: new Date().toISOString(), done: g.done, hurt: g.hurt, equal: r })
+    end({ start: g.start, end: new Date().toISOString(), done: g.done, hurt: g.hurt, lighter: g.lighter, legs: leg, equal: r })
   }
   // Only in the example: the rest of the workout is taken as done.
-  function skip() { for (let i = 0; i < list.length; i++) { const e = list[i]; g.done[e.key] = Array.from({ length: e.sets }, () => ({ w: e.w, reps: REPS })) } g.i = list.length; finish() }
+  function skip() { for (let i = 0; i < list.length; i++) { const e = list[i]; g.done[e.key] = Array.from({ length: e.sets }, () => ({ w: e.leg ? null : e.w, reps: REPS })) } g.i = list.length; finish() }
   // The phone's back button leaves the workout, and what was done is kept.
   const gone = () => close(phase === 'end' ? null : () => leave([]))
   history.pushState({ player: true }, ''); addEventListener('popstate', gone)
@@ -101,14 +137,19 @@ export function play({ list, unit, who, say, end, leave, saved, keep, example, c
       if (clock < 0) return
       const n = Math.floor(clock / REP), up = clock % REP > REP * .3
       if (n >= REPS) return finishSet(REPS)
-      if (up && n + 1 > spoken) { spoken = n + 1; number(spoken); speak(String(spoken)) }
+      if ((now().low ? clock % REP > REP * .62 : up) && n + 1 > spoken) { spoken = n + 1; number(spoken); speak(String(spoken)) }
+    } else if (phase === 'warm' || phase === 'cool') {
+      const left = Math.max(0, Math.ceil((phase === 'warm' ? WARM : HOLD) - clock / 1000)), l = $('[data-left]'), t = mmss(left); if (l && l.textContent !== t) l.textContent = t
+      if (!left) phase === 'warm' ? ready() : stretched()
     } else if (phase === 'rest') {
       const left = Math.max(0, Math.ceil(REST - clock / 1000)), l = $('[data-left]'); if (l && l.textContent !== String(left)) l.textContent = left
       if (!left) next()
     }
   }
   function draw() {
-    const svg = $('.figure'), key = svg && now()?.key; if (!svg || !key) return
+    const svg = $('.figure'); if (!svg || phase === 'end') return; if (phase === 'warm') return bodyPose(svg, 'walk', clock / 1300 % 1); if (phase === 'cool') return bodyPose(svg, STRETCHES[turn].key, (1 - Math.cos(clock / 1100)) / 2)
+    const e = now(), key = e?.key; if (!key) return
+    if (e.leg) return bodyPose(svg, key, phase === 'rest' || clock < 0 ? 0 : (e.low ? dip : lift)(clock), Math.floor(Math.max(0, clock) / REP))
     pose(svg, key, phase === 'go' ? (clock < 0 ? 0 : lift(clock)) : phase === 'rest' ? 0 : lift(clock))
   }
   const loop = t => { const dt = prev ? Math.min(250, t - prev) : 0; prev = t; step(dt); draw(); if (phase !== 'end') raf = requestAnimationFrame(loop) }
@@ -116,18 +157,18 @@ export function play({ list, unit, who, say, end, leave, saved, keep, example, c
   let away = 0
   const hide = () => {
     prev = 0; if (document.hidden) { away = Date.now(); if (phase === 'go' && !paused) pause(); return }
-    if (phase === 'rest' && away && !asking) clock += Date.now() - away; awake()
+    if ((phase === 'rest' || phase === 'warm') && away && !asking) clock += Date.now() - away; awake()
   }
-  function pause() { paused = !paused; const b = $('[data-p=pause]'); if (b) b.textContent = paused ? 'Carry on' : 'Pause'; if (paused) stop() }
+  function pause() { paused = !paused; if (paused) stop(); going(); focus('[data-p=pause]') }
   const awake = () => navigator.wakeLock?.request('screen').then(l => { lock = l }).catch(() => {})
   const does = {
-    go, set: () => finishSet(count), next, fewer, pause, hurt, skip, leave: () => close(() => leave([])), close: () => close(),
-    carry: () => { asking = false; paused = false; next() }, drop: b => drop(b.dataset.key), stop: b => { asking = false; const k = b.dataset.key; if (!g.hurt.includes(k)) g.hurt.push(k); g.i = list.length; finish() },
+    go, set: () => finishSet(count), heavy, warm: () => ready(), stretched, cooled: () => finish(), legs: b => legsOnly(b.dataset.key), next, fewer, pause, hurt, skip, leave: () => close(() => leave([])), close: () => close(),
+    carry: () => { asking = false; paused = false; next() }, drop: b => drop(b.dataset.key), stop: b => { asking = false; const k = b.dataset.key; if (k && !g.hurt.includes(k)) g.hurt.push(k); g.i = list.length; finish() },
     sound: () => { setSound(!sound()); soundLabel() },
   }
   box.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { wake(); does[b.dataset.p](b) } })
   const keys = e => { if (e.key === 'Escape') { if (phase === 'end') close(); else close(leave) } }
   addEventListener('keydown', keys); document.addEventListener('visibilitychange', hide)
-  awake(); ready(); raf = requestAnimationFrame(loop)
+  awake(); g.i || g.set || !warm ? ready() : warmup(); raf = requestAnimationFrame(loop)
   return { close: () => close() }
 }

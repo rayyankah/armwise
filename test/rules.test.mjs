@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'
-import { fresh, decide, afterBreak, weeksOff, toKg, EXERCISES, DAY, best, days, nextDay, armChange } from '../public/rules.js'
+import { fresh, decide, afterBreak, weeksOff, toKg, EXERCISES, DAY, best, days, nextDay, armChange, LEGS, opened, lighten, rebuild } from '../public/rules.js'
 import { equals } from '../public/things.js'; import { ruth, session as made } from '../public/sample.js'
 const T0 = Date.UTC(2026, 0, 5), at = d => new Date(T0 + d * DAY).toISOString(), ex = EXERCISES.map(e => ({ key: e.key, name: e.name, id: e.key.toUpperCase() }))
 const make = (o = {}) => fresh({ exercises: ex, unit: 'lb', now: at(0), ...o })
@@ -32,3 +32,20 @@ test('Ruth: one pound, eleven weeks, five pounds, and the next good answer adds 
   for (const c of decide(s, [...sessions, made(s, now)], 'calm', [], now + 1.01 * DAY).changes) assert.equal(c.to, 5.5) })
 test('arm size', () => {
   const m = (l, r) => ({ left_bicep_cm: l, right_bicep_cm: r }); assert.equal(armChange(m(30, 30), m(31.5, 30), 'left')[0].check, true); assert.equal(armChange(m(30, 30), m(31.5, 31.5), 'left')[0].check, false) })
+
+/* The gentle start, the legs, "Too heavy" and the rebuild */
+const legs = LEGS.map(e => ({ key: e.key, name: e.name, id: e.key.toUpperCase() })), some = (s, d, keys, kg) => ({ id: 's' + d, start: at(d), ex: Object.fromEntries(keys.map(k => [k.toUpperCase(), Array.from({ length: 3 }, () => ({ type: 'normal', kg: s.plan[k] ? kg ?? toKg(s.plan[k].w, s.unit) : null, reps: 10 }))])) })
+test('a beginner gets three exercises, then six, then nine', () => {
+  const s = make({ legs, slow: true }), k = l => opened(s, l).map(e => e.key); assert.deepEqual(k([]), ['row', 'press', 'squat']); const a = some(s, 1, k([])); assert.deepEqual(k([a]).slice(3), ['raise', 'curl', 'step']); assert.equal(k([a, some(s, 4, k([a]))]).length, 9); assert.equal(opened({ ...s, slow: false }, []).length, 9)
+  assert.equal(opened(s, [some(s, 1, ['squat'])]).length, 3) }) // legs alone don't count as a workout for the arm
+test('an exercise that came later goes up later', () => {
+  const s = make({ legs, slow: true }), l = [some(s, 1, ['row', 'press', 'squat']), some(s, 4, ['row', 'press', 'squat', 'raise', 'curl', 'step'])], c = Object.fromEntries(decide(s, l, 'calm', [], at(8)).changes.map(x => [x.key, x.to])); assert.deepEqual(c, { row: 1.5, press: 1.5, raise: 1, curl: 1, push: 1 })
+  const m = [...l, some(s, 7, ['row', 'press', 'raise', 'curl', 'push'])], d = n => Object.fromEntries(decide(s, m, 'calm', [], at(n)).changes.map(x => [x.key, x.to])); assert.equal(d(8).raise, 1); assert.equal(d(11).raise, 1.5); assert.equal(d(11).push, 1) })
+test('a worse arm does not touch an exercise she has not done yet', () => { const s = make({ legs, slow: true }), r = decide(s, [some(s, 1, ['row', 'press', 'squat'])], 'worse', [], at(2)); assert.equal(r.state.plan.row.w, .5); assert.equal(r.state.plan.push.w, 1) })
+test('too heavy: the next workout starts with the lighter weight, and only two full ones raise it', () => {
+  let s = make({ weights: { curl: 3 } }); s = lighten(s, { curl: 2.5, legs: 1 }, at(1.1)); assert.equal(s.plan.curl.w, 2.5); assert.equal(s.plan.row.w, 1); const x = [session(s, 1)]; assert.equal(decide(s, x, 'calm', [], at(2)).state.plan.curl.w, 2.5)
+  assert.equal(decide(s, [...x, session(s, 4), session(s, 7)], 'calm', [], at(9)).state.plan.curl.w, 3); assert.equal(lighten(s, { curl: 9 }, at(2)).plan.curl.w, 2.5) })
+test('a new phone finds the plan in Hevy and decides the same as the old one', () => {
+  let s = make({ legs }), l = []; for (let w = 0; w < 5; w++) { for (const d of [1, 4]) { const x = session(s, w * 7 + d); l.push(x) } const bad = w === 3, r = decide(s, l, bad ? 'worse' : 'calm', bad ? ['curl'] : [], at(w * 7 + 8)); l.at(-1).note = { answer: bad ? 'worse' : 'calm', suspects: bad ? ['curl'] : [] }; s = r.state }
+  const now = Object.fromEntries(s.exercises.map(e => [e.key, s.plan[e.key].w])), n = rebuild(fresh({ exercises: ex, legs, unit: 'lb', now: at(37), weights: now }), l); assert.equal(n.checks.length, 5); assert.deepEqual(n.checks[3].suspects, ['curl']); assert.equal(n.open, null); assert.equal(n.slow, false); assert.equal(best(n), best(s)); assert.equal(n.started, l[0].start)
+  const next = [...l, session(s, 38), session(s, 41)], up = v => decide(v, next, 'calm', [], at(46)).changes.map(c => c.to); assert.deepEqual(up(n), up(s)) })

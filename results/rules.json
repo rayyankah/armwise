@@ -1,10 +1,11 @@
 {
-  "date": "2026-12-27",
+  "date": "2026-12-29",
   "histories": 5000,
-  "decisions": 802460,
-  "weights that went up": 189033,
-  "worse answers": 22318,
-  "breaks": 10504,
+  "decisions": 806865,
+  "weights that went up": 184997,
+  "worse answers": 22555,
+  "breaks": 10465,
+  "too heavy": 12855,
   "broken": {
     "went up without two good sessions": 0,
     "went up on a weight younger than a week": 0,
@@ -13,7 +14,9 @@
     "went up on the day the arm calmed down": 0,
     "stayed as heavy although it was blamed": 0,
     "got heavier after a break": 0,
-    "below zero": 0
+    "below zero": 0,
+    "more than three new exercises in a workout": 0,
+    "heavier after \"too heavy\"": 0
   },
   "broken in total": 0
 }

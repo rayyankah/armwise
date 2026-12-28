@@ -37,3 +37,51 @@ export function lift(ms) {
   const t = (ms % REP) / REP
   return t < .34 ? ease(t / .34) : t < .42 ? 1 : t < .92 ? 1 - ease((t - .42) / .5) : 0
 }
+
+/* The legs, the warm-up and the stretches. Here the hips, feet and hands are given, and the knees and elbows are worked out. */
+const THIGH = 56, SHIN = 54
+const joint = (a, b, l1, l2, bend) => {
+  const d = Math.min(Math.hypot(b[0] - a[0], b[1] - a[1]), l1 + l2 - .5), t = Math.atan2(b[1] - a[1], b[0] - a[0]) + bend * Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))))
+  return [a[0] + Math.cos(t) * l1, a[1] + Math.sin(t) * l1]
+}
+const mixed = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), up = ([x, y], dx, dy) => [x + dx, y + dy]
+const CHAIR = '<path class="bench" d="M54 176V315M54 270H122M116 270V315"/>', STEP = '<path class="bench" d="M172 315V284H262V315"/>', WALL = '<path class="bench" d="M272 40V315"/>'
+const tall = { hip: [150, 196], neck: [150, 96], head: [154, 58] }
+// Every pose gives hip, neck, head, both feet and both hands. k runs from 0 to 1, n counts the repetitions.
+export const BODY = {
+  squat: { how: 'Stand in front of a chair with your arms out. Sit down slowly until you touch it, then stand up.', low: true, set: CHAIR, at: k => { const hip = mixed([150, 197], [106, 246], k), neck = mixed([150, 97], [146, 155], k), hand = mixed([232, 128], [252, 168], k); return { hip, neck, head: up(neck, 4 + 12 * k, -38), feet: [[146, 306], [156, 306]], hands: [hand, up(hand, 5, -5)] } } },
+  step: { how: 'Step up onto a low step with one foot, then bring the other foot up. Step back down. Start with the other foot next time.', set: STEP, at: k => { const hip = mixed([146, 200], [206, 166], k), neck = mixed([152, 101], [208, 66], k), free = mixed([140, 306], [212, 276], k); if (k > 0 && k < 1) free[1] -= 34 * Math.sin(Math.PI * k); return { hip, neck, head: up(neck, 5, -38), feet: [[202, 276], free], hands: [up(hip, 14, 14), up(hip, 6, 12)] } } },
+  lunge: { how: 'Stand with one foot well in front of the other. Bend both knees, then come up. Change legs after five.', low: true, at: k => { const hip = mixed([150, 209], [152, 250], k), neck = up(hip, 2, -100); return { hip, neck, head: up(neck, 4, -38), feet: [[202, 306], [94, 302]], hands: [up(hip, 12, -14), up(hip, 6, -16)] } } },
+  side: { how: 'Stand with your feet wide apart. Bend one knee and lean to that side, then come back. Take turns.', low: true, front: true, at: (k, n = 0) => { const s = n % 2 ? -1 : 1, hip = mixed([150, 206], [150 + 43 * s, 241], k), neck = up(hip, 8 * s * k, -99); return { hip, neck, head: up(neck, 0, -39), feet: [[196, 306], [104, 306]], hands: [up(neck, 10, 46), up(neck, -10, 46)] } } },
+  walk: { at: k => { const s = Math.sin(k * Math.PI * 2), a = Math.max(0, s), b = Math.max(0, -s); return { ...tall, hip: [150, 197], feet: [[148 + 20 * a, 306 - 48 * a], [156 + 20 * b, 306 - 48 * b]], hands: [[160 - 50 * s, 196 - 10 * Math.abs(s)], [168 + 50 * s, 192 - 10 * Math.abs(s)]] } } },
+  reach: { at: k => ({ ...tall, feet: [[148, 306], [158, 306]], hands: [[160, -17 - 5 * k], [168, -15 - 5 * k]] }) },
+  open: { at: k => ({ hip: [150, 196], neck: [153, 96], head: [160, 58], feet: [[148, 306], [158, 306]], hands: [[100 - 8 * k, 194 - 9 * k], [104 - 8 * k, 191 - 9 * k]], back: true }) },
+  thigh: { set: WALL, at: k => ({ ...tall, feet: [[118 - 3 * k, 210 - 3 * k], [152, 306]], toe: [-9, -17], hands: [[118 - 3 * k, 206 - 3 * k], [262, 134]] }) },
+  calf: { set: WALL, at: k => ({ hip: [160 + 4 * k, 215], neck: [194 + 4 * k, 121], head: [206 + 4 * k, 85], feet: [[92, 304], [198, 306]], hands: [[262, 142], [262, 136]] }) },
+}
+export function body(key) {
+  const m = BODY[key], tops = [0, .5, 1].map(k => { const p = m.at(k); return Math.min(p.head[1] - 24, ...p.hands.map(h => h[1] - 10)) }), top = Math.min(6, Math.floor(Math.min(...tops) - 6))
+  return `<svg class="figure legs" viewBox="20 ${top} 300 ${318 - top}" role="img" aria-label="A person doing this"><line class="ground" x1="30" x2="310" y1="315" y2="315"/>${m.set || ''}
+    <g class="far"><polyline data-farleg/><polyline class="thin" data-fararm/></g><g class="body"><line class="torso" data-torso/><circle class="skull" r="24" data-skull/></g>
+    <polyline class="${LIGHT.has(key) ? 'leg soft-leg' : 'leg'}" data-leg/><polyline class="${LIGHT.has(key) ? 'arm' : 'arm soft-arm'}" data-arm/></svg>`
+}
+const LIGHT = new Set(['reach', 'open'])
+export function bodyPose(svg, key, k, n = 0) {
+  const m = BODY[key]; if (!svg || !m) return
+  const p = m.at(k, n), $ = q => svg.querySelector(q), set = (e, o) => { for (const [a, v] of Object.entries(o)) e.setAttribute(a, typeof v === 'number' ? v.toFixed(1) : v) }
+  const leg = (f, i) => { const hip = m.front ? up(p.hip, i ? -7 : 7, 0) : p.hip; return pts([hip, joint(hip, f, THIGH, SHIN, m.front && i ? 1 : -1), f, up(f, ...(!i && p.toe || [m.front ? (i ? -16 : 16) : 20, 0]))]) }
+  const arm = (h, i) => { const s = m.front ? up(p.neck, i ? -16 : 16, 4) : i ? up(p.neck, 9, -5) : p.neck; return pts([s, joint(s, h, UP, FORE, m.front ? (i ? 1 : -1) : 1), h]) }
+  set($('[data-leg]'), { points: leg(p.feet[0], 0) }); set($('[data-farleg]'), { points: leg(p.feet[1], 1) }); set($('[data-arm]'), { points: arm(p.hands[0], 0) }); set($('[data-fararm]'), { points: arm(p.hands[1], 1) })
+  set($('[data-torso]'), { x1: p.hip[0], y1: p.hip[1], x2: p.neck[0], y2: p.neck[1] }); set($('[data-skull]'), { cx: p.head[0], cy: p.head[1] })
+}
+// For the legs the slow part comes first: down, a short stop, and up again.
+export const dip = ms => { const t = (ms % REP) / REP; return t < .5 ? ease(t / .5) : t < .58 ? 1 : t < .92 ? 1 - ease((t - .58) / .34) : 0 }
+
+export const STRETCHES = [
+  { key: 'reach', name: 'Reach up', how: 'Lift both arms as high as is comfortable.' },
+  { key: 'open', name: 'Open your chest', how: 'Join your hands behind your back and lift them a little.' },
+  { key: 'thigh', name: 'Thigh, first leg', how: 'Hold on to a wall and pull your foot up behind you.' },
+  { key: 'thigh', name: 'Thigh, other leg', how: 'Hold on to a wall and pull your foot up behind you.' },
+  { key: 'calf', name: 'Calf, first leg', how: 'Lean on a wall with one leg straight behind you and the heel down.' },
+  { key: 'calf', name: 'Calf, other leg', how: 'Lean on a wall with one leg straight behind you and the heel down.' },
+]

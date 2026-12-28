@@ -22,7 +22,8 @@ export const art = (id, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="tr
 export const perArm = (t, unit) => (typeof t.w === 'object' ? t.w[unit] : t.w) / (t.two ? 2 : 1)
 
 // What a finished workout comes to: the heaviest thing she matched, and how many times.
-export function equals(sets, unit) {
+export function equals(all, unit) {
+  const sets = all.filter(x => x.w !== null) // the legs have no weight
   const top = Math.max(0, ...sets.map(x => x.w)), t = THINGS.filter(t => !t.two && perArm(t, unit) <= top + 1e-6).at(-1), reps = l => l.reduce((n, x) => n + x.reps, 0)
   return t ? { id: t.id, name: t.name, times: reps(sets.filter(x => x.w >= perArm(t, unit) - 1e-6)) } : { id: null, name: null, times: reps(sets) }
 }

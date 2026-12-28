@@ -40,7 +40,7 @@ const TITLE = 'Armwise', NOTES = 'Armwise sets these weights. Your other changes
 const num = (v, lo, hi) => { if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new Fail(400, 'bad-input', 'One of the numbers is not possible.'); return v }
 function items(list) {
   if (!Array.isArray(list) || !list.length || list.length > 12) throw new Fail(400, 'bad-input', 'The list of exercises is empty.')
-  return list.map(i => { if (!/^[\w-]{4,40}$/.test(i.id || '')) throw new Fail(400, 'bad-input', 'An exercise is not known.'); return { id: i.id, kg: Math.round(num(i.kg, 0, 200) * 1e4) / 1e4, sets: Math.round(num(i.sets, 1, 5)), skip: !!i.skip } })
+  return list.map(i => { if (!/^[\w-]{4,40}$/.test(i.id || '')) throw new Fail(400, 'bad-input', 'An exercise is not known.'); return { id: i.id, add: i.add === true, kg: i.free === true ? null : Math.round(num(i.kg, 0, 200) * 1e4) / 1e4, sets: Math.round(num(i.sets, 1, 5)), skip: !!i.skip } })
 }
 const blank = i => ({ exercise_template_id: i.id, superset_id: null, rest_seconds: 60, pinned_notes: i.skip ? [{ content: SKIP }] : [], sets: Array.from({ length: i.sets }, () => ({ type: 'normal', weight_kg: i.skip ? 0 : i.kg, reps: 10 })) })
 // Hevy replaces the whole routine, so everything the person added is copied back unchanged.
@@ -54,18 +54,24 @@ export function merge(routine, list) {
     const warm = e.sets.filter(s => s.type === 'warmup').map(copy)
     return { ...base, pinned_notes: [...notes.filter(n => n.content !== SKIP), ...(i.skip ? [{ content: SKIP }] : [])], sets: [...warm, ...blank(i).sets] }
   })
-  for (const i of left.values()) missing.push(i.id)
+  // An exercise that is new in her plan is added. One that she took out of the routine herself stays out.
+  for (const i of left.values()) if (i.add) exercises.push(blank(i)); else missing.push(i.id)
   return { exercises, missing }
 }
 const copy = s => ({ type: s.type, weight_kg: s.weight_kg ?? null, reps: s.reps ?? null, distance_meters: s.distance_meters ?? null, duration_seconds: s.duration_seconds ?? null, custom_metric: s.custom_metric ?? null, ...(s.rep_range && { rep_range: s.rep_range }) })
 const seen = r => r.exercises.map(e => ({ id: e.exercise_template_id, title: e.title, kg: e.sets.filter(s => s.type !== 'warmup').map(s => s.weight_kg ?? 0) }))
+const NOTE = 'My arm the next day:', PLAIN = { row: 'row', press: 'chest press', raise: 'front raise', curl: 'curl', push: 'triceps extension' }
+export function readNote(w) {
+  if (w.title !== TITLE) return null; const m = String(w.description || '').match(/^My arm the next day: (same as usual|worse)(?: \(([^)]*)\))?\.$/m)
+  return m && { answer: m[1] === 'worse' ? 'worse' : 'calm', suspects: (m[2] || '').split(', ').map(n => Object.keys(PLAIN).find(k => PLAIN[k] === n)).filter(Boolean) }
+}
 const PARTS = ['left_bicep_cm', 'right_bicep_cm', 'left_forearm_cm', 'right_forearm_cm']
 
 const routes = {
   'GET /api/me': async ctx => ({ connected: true, name: ctx.s.name, id: ctx.s.id }),
   'GET /api/exercises': async ctx => {
     const all = []; for (let p = 1, n = 1; p <= n && p <= 40; p++) { const j = await call(ctx, 'GET', `/v1/exercise_templates?page=${p}&pageSize=100`); n = j.page_count || 1; all.push(...j.exercise_templates) }
-    return { exercises: all.filter(t => t.type === 'weight_reps').map(t => ({ id: t.id, title: t.title, custom: !!t.is_custom })) }
+    return { exercises: all.filter(t => t.type === 'weight_reps' || t.type === 'reps_only').map(t => ({ id: t.id, title: t.title, custom: !!t.is_custom })) }
   },
   'GET /api/workouts': async (ctx, u) => {
     const since = new Date(u.searchParams.get('since') || 0), out = []; if (isNaN(since)) throw new Fail(400, 'bad-input', 'The date is not possible.')
@@ -75,7 +81,7 @@ const routes = {
       for (const j of batch) { pages = j.page_count || 1; for (const w of j.workouts || []) { if (new Date(w.start_time) < since) more = false; else out.push(w) } }
       page += batch.length
     }
-    return { complete: !more || page > pages, workouts: out.map(w => ({ id: w.id, start: w.start_time, title: w.title, titles: Object.fromEntries(w.exercises.map(e => [e.exercise_template_id, e.title])), ex: w.exercises.reduce((o, e) => { (o[e.exercise_template_id] ||= []).push(...e.sets.map(s => ({ type: s.type, kg: s.weight_kg, reps: s.reps }))); return o }, {}) })) }
+    return { complete: !more || page > pages, workouts: out.map(w => ({ id: w.id, start: w.start_time, title: w.title, note: readNote(w), titles: Object.fromEntries(w.exercises.map(e => [e.exercise_template_id, e.title])), ex: w.exercises.reduce((o, e) => { (o[e.exercise_template_id] ||= []).push(...e.sets.map(s => ({ type: s.type, kg: s.weight_kg, reps: s.reps }))); return o }, {}) })) }
   },
   // Finds the routine again on another phone or computer.
   'GET /api/routine': async ctx => {
@@ -100,12 +106,20 @@ const routes = {
     if (!Array.isArray(b.items) || !b.items.length || b.items.length > 12) throw new Fail(400, 'bad-input', 'The workout is empty.')
     const exercises = b.items.map(i => {
       if (!/^[\w-]{4,40}$/.test(i.id || '') || !Array.isArray(i.sets) || !i.sets.length || i.sets.length > 10) throw new Fail(400, 'bad-input', 'An exercise is not known.')
-      return { exercise_template_id: i.id, superset_id: null, sets: i.sets.map(x => ({ type: 'normal', weight_kg: Math.round(num(x.kg, 0, 200) * 1e4) / 1e4, reps: Math.round(num(x.reps, 0, 100)) })) }
+      return { exercise_template_id: i.id, superset_id: null, sets: i.sets.map(x => ({ type: 'normal', weight_kg: x.kg === null ? null : Math.round(num(x.kg, 0, 200) * 1e4) / 1e4, reps: Math.round(num(x.reps, 0, 100)) })) }
     })
     if (b.again) { const j = await call(ctx, 'GET', '/v1/workouts?page=1&pageSize=10'), had = (j.workouts || []).find(w => Math.abs(new Date(w.start_time) - start) < 1500); if (had) return { id: had.id } }
     const iso = d => d.toISOString().slice(0, 19) + 'Z'
     const w = one(await call(ctx, 'POST', '/v1/workouts', { workout: { title: TITLE, description: null, start_time: iso(start), end_time: iso(new Date(Math.max(+end, +start + 1000))), is_private: true, exercises } }), 'workout')
     return { id: w.id }
+  },
+  // Writes her answer into the description of a workout that Armwise saved. The rest of the workout is sent back as it was.
+  'POST /api/note': async (ctx, u, b) => {
+    if (!/^[\w-]{4,60}$/.test(b.id || '') || ![null, 'calm', 'worse'].includes(b.answer) || !Array.isArray(b.suspects) || b.suspects.some(k => !PLAIN[k])) throw new Fail(400, 'bad-input', 'The answer is not known.')
+    const path = '/v1/workouts/' + b.id, w = one(await call(ctx, 'GET', path), 'workout'); if (w.title !== TITLE) throw new Fail(400, 'other', 'This is not an Armwise workout.')
+    const rest = String(w.description || '').split('\n').filter(l => !l.startsWith(NOTE)), text = [...rest, ...(b.answer ? [`${NOTE} ${b.answer === 'calm' ? 'same as usual' : 'worse'}${b.answer === 'worse' && b.suspects.length ? ` (${b.suspects.map(k => PLAIN[k]).join(', ')})` : ''}.`] : [])].filter(Boolean).join('\n') || null
+    await call(ctx, 'PUT', path, { workout: { title: w.title, description: text, start_time: w.start_time, end_time: w.end_time, is_private: true, exercises: w.exercises.map(e => ({ exercise_template_id: e.exercise_template_id, superset_id: e.superset_id ?? null, ...(e.pinned_notes?.length && { pinned_notes: e.pinned_notes.map(n => ({ content: n.content })) }), sets: e.sets.map(x => ({ ...copy(x), rep_range: undefined, rpe: x.rpe ?? null })) })) } })
+    return { saved: true }
   },
   'GET /api/arm': async ctx => {
     const out = []; for (let p = 1, n = 1; p <= n && p <= 12; p++) { let j; try { j = await call(ctx, 'GET', `/v1/body_measurements?page=${p}&pageSize=10`) } catch (e) { if (e.status === 404) break; throw e } n = j.page_count || 1; out.push(...(j.body_measurements || [])) }

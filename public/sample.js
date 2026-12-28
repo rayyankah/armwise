@@ -1,13 +1,15 @@
 // Ruth is made up. Her history comes out of the same rules that everyone else gets.
-import { EXERCISES, DAY, fresh, decide, toKg, setsFor } from './rules.js'
-export const ex = EXERCISES.map(e => ({ key: e.key, name: e.name, id: 'made-up-' + e.key }))
+import { EXERCISES, LEGS, DAY, fresh, decide, toKg, setsFor } from './rules.js'
+const made = l => l.map(e => ({ key: e.key, name: e.name, id: 'made-up-' + e.key }))
+export const ex = made(EXERCISES)
 export function session(s, when, done) {
   const sets = (e, n) => Array.from({ length: n }, () => ({ type: 'normal', kg: toKg(s.plan[e.key].w, s.unit), reps: 10 }))
-  return { id: 'm' + when, start: new Date(when).toISOString(), made: true, ex: Object.fromEntries(s.exercises.filter(e => !s.plan[e.key].skip).map(e => [e.id, done?.[e.key] ? done[e.key].map(x => ({ type: 'normal', kg: toKg(x.w, s.unit), reps: x.reps })) : sets(e, setsFor(s, when))])) }
+  const legs = (s.legs || []).filter(e => !done || done[e.key]).map(e => [e.id, (done?.[e.key] || Array.from({ length: setsFor(s, when) }, () => ({ reps: 10 }))).map(x => ({ type: 'normal', kg: null, reps: x.reps }))])
+  return { id: 'm' + when, start: new Date(when).toISOString(), made: true, ex: Object.fromEntries([...legs, ...s.exercises.filter(e => !s.plan[e.key].skip).map(e => [e.id, done?.[e.key] ? done[e.key].map(x => ({ type: 'normal', kg: toKg(x.w, s.unit), reps: x.reps })) : sets(e, setsFor(s, when))])]) }
 }
 // Eleven weeks from one pound to five, with one bad week. Her second workout of week twelve is today.
 export function ruth(now) {
-  const start = now - 83 * DAY - 36e5, sessions = []; let s = fresh({ exercises: ex, unit: 'lb', now: start, mode: 'ruth', arm: 'left', name: 'Ruth', days: [], goal: 'child' })
+  const start = now - 83 * DAY - 36e5, sessions = []; let s = fresh({ exercises: ex, legs: made(LEGS), unit: 'lb', now: start, mode: 'ruth', arm: 'left', name: 'Ruth', days: [], goal: 'child' })
   for (let w = 0; w < 11; w++) {
     const day = start + w * 7 * DAY
     sessions.push(session(s, day + 2 * DAY), session(s, day + 5 * DAY))

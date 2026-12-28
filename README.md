@@ -15,11 +15,12 @@ In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13
 ## What it does
 
 1. **Set up.** You say that your doctor or therapist agrees, which arm was treated, what you want to lift again and on which days you train.
-2. **Train.** A figure shows the move at the right speed while a voice counts to ten. Then you get a minute of rest. There are five exercises, starting at 1 lb.
-3. **See what you did.** The workout ends with a sum, such as "You lifted the weight of a full kettle 150 times". It is saved in Hevy as a private workout.
-4. **Answer one question.** The next day, Armwise asks how the arm has been. If it is the same as usual and the rule allows it, the routine in Hevy gets half a pound heavier. You can undo it.
-5. **Go lighter when the arm is worse.** You pick the exercises that may have caused it, and those go back to the last weight that was fine. You can also stop in the middle of a workout.
-6. **Show your therapist.** The progress page has every weight, every bad day and both arm sizes, and it prints on one page.
+2. **Train.** You warm up, do five exercises for the arms and four for the legs, and stretch. A figure shows each move while a voice counts to ten. The arms start at 1 lb, and the legs need no weights. The first workout has three exercises, the second has six, and the third has all nine.
+3. **Say when it is too heavy.** The next set gets lighter at once, and so does the next workout. If the arm feels worse, you can go on with only your legs.
+4. **See what you did.** The workout ends with a sum, such as "You lifted the weight of a full kettle 150 times". It is saved in Hevy as a private workout.
+5. **Answer one question.** The next day, Armwise asks how the arm has been. If it is the same as usual and the rule allows it, the routine in Hevy gets half a pound heavier. You can undo it.
+6. **Go lighter when the arm is worse.** You pick the exercises that may have caused it, and those go back to the last weight that was fine.
+7. **Show your therapist.** The progress page has every weight, every bad day and both arm sizes, and it prints on one page.
 
 A row of everyday things fills up as the weights rise: a tin of soup, a full mug, a kettle, a bag of shopping, a grandchild. When you have lifted the real one at home, you mark it, and Armwise shows how your weights rose until you got there.
 
@@ -30,11 +31,13 @@ A row of everyday things fills up as the weights rise: a tin of soup, a full mug
 | Start | 1 lb (0.25 kg for people who use kilograms) or no weight | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/) |
 | Two full workouts and at least a week at this weight, and the arm feels as usual | Half a pound more (250 g for people who use kilograms) | [PAL protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/), [later paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC5738921/) |
 | The arm is worse | The exercise gets lighter or is left out until the arm is back to usual | PAL protocol |
+| A weight is too heavy during a workout | The next set and the next workout are one step lighter | My own choice |
+| A beginner | At most three new exercises in each workout | [Home programme of the second trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC5817634/) |
 | Still worse after a week | "Call your lymphedema therapist" | PAL protocol |
 | Fever, or hot red skin | Everything stops, and it says to call a doctor that day | [NHS](https://www.nhs.uk/conditions/lymphoedema/) |
 | A missed week | One step less for each week, if you agree | My own choice, because the papers don't say |
 
-`npm run prove` puts 5,000 made-up half years through the rule. In the saved run it made 802,460 decisions and broke none of its eight promises ([results/rules.json](results/rules.json)).
+`npm run prove` puts 5,000 simulated half years through the rule. In the saved run it made 806,865 decisions and broke none of its ten promises ([results/rules.json](results/rules.json)).
 
 ## Run it
 
@@ -42,11 +45,11 @@ You need Node 20 or newer. There is nothing to install.
 
 ```
 npm start          then open http://localhost:3000
-npm test           37 tests for the rule and the server
+npm test           45 tests for the rule and the server
 npm run prove      the 5,000 half years, about a minute
 ```
 
-Ruth, the made-up example, works without any keys. To connect a real account, copy `.env.example` to `.env` and fill in the keys of your own Hevy app.
+The example with Ruth, who is fictional, works without any keys. To connect a real account, copy `.env.example` to `.env` and fill in the keys of your own Hevy app.
 
 To put it online, import the repository into Vercel, set the same three values there, and add `https://YOUR-SITE/oauth/callback` to the redirect addresses of the Hevy app.
 
@@ -63,7 +66,8 @@ To put it online, import the repository into Vercel, set the same three values t
 - No patient or lymphedema therapist has tested Armwise yet.
 - In the trial, the women trained with a fitness trainer for the first 13 weeks and wore a fitted compression sleeve while lifting. An app can't replace that.
 - A second trial, with 351 women, found that [exercise at home didn't improve the swelling](https://pmc.ncbi.nlm.nih.gov/articles/PMC6696732/). Armwise doesn't promise that it will.
-- Your answers are saved in one browser. You can save a copy and open it on another device.
+- The trials also had exercises for the stomach and lower back, and leg exercises with weights. Armwise leaves these out.
+- Your answers are saved in one browser. If you agree, Armwise also writes them into your private workouts in Hevy, and a new phone finds them there.
 - It is not medical advice.
 
 Armwise works with Hevy, but Hevy didn't make it. The fonts are Archivo and Atkinson Hyperlegible, both under the SIL Open Font License. The code is under the MIT licence.

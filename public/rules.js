@@ -1,5 +1,5 @@
 // The whole decision, with no network and no page. Weights are in the person's own unit.
-// Sources: PAL trial protocol (PMC2730488) and its results in women with lymphedema (PMC5738921).
+// Sources: PAL trial protocol (PMC2730488), its results in women with lymphedema (PMC5738921), and the home programme of the WISER trial (PMC5817634).
 export const DAY = 864e5
 export const EXERCISES = [
   { key: 'row', name: 'Row', find: ['Dumbbell Row', 'Bent Over Row (Dumbbell)'] },
@@ -8,6 +8,14 @@ export const EXERCISES = [
   { key: 'curl', name: 'Curl', find: ['Bicep Curl (Dumbbell)'] },
   { key: 'push', name: 'Triceps extension', find: ['Triceps Extension (Dumbbell)', 'Triceps Pushdown'] },
 ]
+// Four exercises for the legs, as in both trials. They need no weights here, so the arm can rest and they never change the rule.
+export const LEGS = [
+  { key: 'squat', name: 'Chair squat', find: ['Squat (Bodyweight)'] },
+  { key: 'step', name: 'Step-up', find: ['Step Up'] },
+  { key: 'lunge', name: 'Lunge', find: ['Lunge', 'Reverse Lunge'] },
+  { key: 'side', name: 'Side lunge', find: ['Lateral Lunge'] },
+]
+export const ORDER = ['row', 'press', 'squat', 'raise', 'curl', 'step', 'push', 'lunge', 'side']
 export const UNITS = { lb: { kg: 0.45359237, step: 0.5, start: 1 }, kg: { kg: 1, step: 0.25, start: 0.25 } }
 export const toKg = (w, unit) => Math.round(w * UNITS[unit].kg * 1e4) / 1e4
 export const fromKg = (kg, unit) => kg / UNITS[unit].kg
@@ -26,6 +34,12 @@ export function clean(session, template, kg, sets) {
 const trained = (s, x) => (x.ex && s.exercises.some(e => x.ex[e.id]?.length))
 export const mine = (s, sessions) => sessions.filter(x => trained(s, x) && new Date(x.start) >= new Date(s.started)).sort((a, b) => new Date(a.start) - new Date(b.start))
 export const lastSession = (s, sessions) => mine(s, sessions).at(-1) || null
+
+// The home programme taught at most three new exercises in a session, so a beginner gets three, then six, then all nine.
+export function opened(s, sessions) {
+  const all = [...s.exercises, ...(s.legs || [])].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
+  return s.slow ? all.slice(0, 3 * (mine(s, sessions).length + 1)) : all
+}
 
 // Ten days without training means that a whole week of two sessions was missed.
 export function weeksOff(s, sessions, now) {
@@ -51,7 +65,8 @@ export function decide(s, sessions, answer, suspects, now) {
     const p = n.plan[e.key], from = p.w, was = p.skip, since = own.filter(x => new Date(x.start) >= new Date(p.since) && x.ex[e.id]?.length)
     let why
     if (answer === 'worse') {
-      if (suspects.length && !suspects.includes(e.key)) why = p.skip ? 'Still left out.' : ''
+      if (s.slow && !own.some(x => x.ex[e.id]?.length)) why = '' // she has not done this one yet
+      else if (suspects.length && !suspects.includes(e.key)) why = p.skip ? 'Still left out.' : ''
       else if (p.skip) why = 'Still left out.'
       else {
         const lower = p.calm !== null && p.calm < p.w ? p.calm : floorTo(p.w - step, step)
@@ -65,7 +80,7 @@ export function decide(s, sessions, answer, suspects, now) {
       else {
         if (since.some(x => clean(x, e.id, toKg(p.w, s.unit), 1))) p.calm = Math.max(p.calm ?? 0, p.w)
         if (wasOpen) why = 'It stays the same because the arm only just got better.'
-        else if (good >= NEED && days(p.since, now) >= WEEK) { p.w += step; p.since = t; why = 'It goes up after two full workouts if the arm feels as usual.' }
+        else if (good >= NEED && days(s.slow && p.since === s.started ? since[0].start : p.since, now) >= WEEK) { p.w += step; p.since = t; why = 'It goes up after two full workouts if the arm feels as usual.' }
         else if (good >= NEED) why = 'It stays the same for at least a week.'
         else if (!since.length) why = 'No workout with this weight yet.'
         else why = good ? 'It can go up after one more full workout.' : 'It can go up after two workouts with ten in every set.'
@@ -76,6 +91,34 @@ export function decide(s, sessions, answer, suspects, now) {
   n.checks = [...s.checks, { at: t, answer, suspects, session: own.at(-1)?.id || null }]
   n.log = [...s.log, { at: t, plan: Object.fromEntries(s.exercises.map(e => [e.key, n.plan[e.key].skip ? null : n.plan[e.key].w])) }]
   return { state: n, changes, therapist: answer === 'worse' && wasOpen && days(s.open, now) >= WEEK }
+}
+
+// She said "too heavy" in the middle of a workout. The next one starts with the weight she finished with.
+export function lighten(s, to, now) {
+  const n = structuredClone(s), t = new Date(now).toISOString()
+  for (const [k, w] of Object.entries(to)) { const p = n.plan[k]; if (!p || !(w < p.w)) continue; p.w = Math.max(0, w); p.since = t; if (p.calm !== null) p.calm = Math.min(p.calm, p.w) }
+  n.log = [...s.log, { at: t, plan: Object.fromEntries(s.exercises.map(e => [e.key, n.plan[e.key].skip ? null : n.plan[e.key].w])) }]
+  return n
+}
+
+// Rebuilds her plan on a new phone from her own workouts in Hevy. weights: what the routine says now. note: the answer she let Armwise write on the workout.
+export function rebuild(s, workouts) {
+  const list = workouts.filter(x => s.exercises.some(e => x.ex[e.id]?.length)).sort((a, b) => new Date(a.start) - new Date(b.start)); if (!list.length) return s
+  const n = structuredClone(s), step = w => Math.round(w / s.step) * s.step, top = (x, e) => { const l = (x.ex[e.id] || []).filter(v => v.type !== 'warmup'); return l.length ? step(fromKg(Math.max(...l.map(v => v.kg || 0)), s.unit)) : null }
+  n.started = list[0].start; n.log = []; n.checks = []; n.slow = list.length < 3; let was = {}
+  for (const x of list) {
+    const plan = Object.fromEntries(s.exercises.map(e => [e.key, top(x, e) ?? was[e.key] ?? UNITS[s.unit].start]))
+    if (JSON.stringify(plan) !== JSON.stringify(was)) n.log.push({ at: x.start, plan }); was = plan
+    if (x.note) n.checks.push({ at: new Date(+new Date(x.start) + DAY).toISOString(), answer: x.note.answer, suspects: x.note.suspects, session: x.id })
+  }
+  for (const e of s.exercises) {
+    const p = n.plan[e.key], same = [...list].reverse().filter(x => x.ex[e.id]?.length), i = same.findIndex(x => top(x, e) !== p.w), run = i < 0 ? same : same.slice(0, i)
+    p.since = run.length ? run.at(-1).start : s.started
+    const fine = list.filter(x => x.note?.answer === 'calm' && x.ex[e.id]?.length).map(x => top(x, e)).filter(w => w <= p.w); p.calm = fine.length ? Math.max(...fine) : null
+  }
+  if (JSON.stringify(was) !== JSON.stringify(Object.fromEntries(s.exercises.map(e => [e.key, n.plan[e.key].w])))) n.log.push({ at: s.started, plan: Object.fromEntries(s.exercises.map(e => [e.key, n.plan[e.key].w])) })
+  const bad = n.checks.at(-1)?.answer === 'worse' ? n.checks.slice(n.checks.findLastIndex(c => c.answer !== 'worse') + 1)[0] : null; n.open = bad ? bad.at : null
+  return n
 }
 
 // The published plan does not say what to do after a break. This step is ours, and she can refuse it.
