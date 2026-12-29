@@ -10,7 +10,7 @@ For judges, there is [a page with five ready situations and the test results](ht
 
 ## Why
 
-Treating breast cancer can leave the arm with lasting swelling, called lymphedema. Women were told very different limits for that arm: [2 pounds by one doctor, 10 to 15 by others](https://content.time.com/time/health/article/0,8599,1915975,00.html), and [5 pounds](https://whyy.org/articles/09mkweight/) elsewhere. In 2011 a woman asked [on a breast cancer forum](https://forum.breastcancernow.org/t/maximum-weight-to-lift/23370): "how heavy is heavy???"
+Treating breast cancer can leave the arm with lasting swelling, called lymphedema. Women were told very different limits for that arm: [2 pounds by one doctor, 10 to 15 by others](https://time.com/archive/6933728/benefits-seen-in-postcancer-weight-lifting/), and [5 pounds](https://whyy.org/articles/09mkweight/) elsewhere. In 2011 a woman asked [on a breast cancer forum](https://forum.breastcancernow.org/t/maximum-weight-to-lift/23370): "how heavy is heavy???"
 
 In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They started very light and added weight slowly, and only if the arm had not got worse. Lifters usually take bigger steps: in 18 public gym logs that I checked, 99% of 1,085 weight increases were larger than a pound.
 

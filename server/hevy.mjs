@@ -1,5 +1,5 @@
 // Talks to Hevy. There is no database: the tokens live in an encrypted cookie that the page's own scripts can't read.
-import { TITLE, blank, copy, limitIn, merge, notes, seen } from '../public/routine.js'
+import { NOTES, TITLE, blank, copy, limitIn, merge, seen } from '../public/routine.js'
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
 const env = k => (process.env[k] || '').trim(), API = 'https://api.hevyapp.com', TOKEN = 'https://hevy.com/api/token'
 class Fail extends Error { constructor(status, code, text) { super(text); this.status = status; this.code = code } }
@@ -70,16 +70,16 @@ const routes = {
   },
   // Finds the routine again on another phone or computer.
   'GET /api/routine': async ctx => {
-    for (let p = 1, n = 1; p <= n && p <= 10; p++) { let j; try { j = await call(ctx, 'GET', `/v1/routines?page=${p}&pageSize=10`) } catch (e) { if (e.status === 404) break; throw e } n = j.page_count || 1; const r = (j.routines || []).find(r => r.title === TITLE); if (r) return { routine: r.id, now: seen(r), limit: limitIn(r.notes) } }
+    for (let p = 1, n = 1; p <= n && p <= 10; p++) { let j; try { j = await call(ctx, 'GET', `/v1/routines?page=${p}&pageSize=10`) } catch (e) { if (e.status === 404) break; throw e } n = j.page_count || 1; const r = (j.routines || []).find(r => r.title === TITLE); if (r) return { routine: r.id, now: seen(r), limit: limitIn(r) } }
     return { routine: null }
   },
   'POST /api/plan': async (ctx, u, b) => {
     const list = items(b.items), limit = b.limit ? { w: num(b.limit.w, 0, 60), unit: b.limit.unit === 'kg' ? 'kg' : 'lb' } : null
     if (limit && list.some(i => i.kg !== null && !i.skip && i.kg > limit.w * (limit.unit === 'kg' ? 1 : 0.45359237) + 0.01)) throw new Fail(400, 'over-limit', "One of the weights is above the therapist's limit. Nothing was changed.")
-    if (!b.routine) { const r = one(await call(ctx, 'POST', '/v1/routines', { routine: { title: TITLE, folder_id: null, notes: notes(limit), exercises: list.filter(i => !i.gone).map(blank) } }), 'routine'), back = one(await call(ctx, 'GET', '/v1/routines/' + encodeURIComponent(r.id)), 'routine'); return { routine: r.id, now: seen(back), missing: [] } }
+    if (!b.routine) { const r = one(await call(ctx, 'POST', '/v1/routines', { routine: { title: TITLE, folder_id: null, notes: NOTES, exercises: list.filter(i => !i.gone).map(i => blank(i, limit)) } }), 'routine'), back = one(await call(ctx, 'GET', '/v1/routines/' + encodeURIComponent(r.id)), 'routine'); return { routine: r.id, now: seen(back), missing: [] } }
     if (!/^[\w-]{8,60}$/.test(b.routine)) throw new Fail(400, 'bad-input', 'The routine is not known.')
-    const path = '/v1/routines/' + b.routine, old = one(await call(ctx, 'GET', path), 'routine'), m = merge(old, list)
-    await call(ctx, 'PUT', path, { routine: { title: old.title, notes: notes(limit), exercises: m.exercises } })
+    const path = '/v1/routines/' + b.routine, old = one(await call(ctx, 'GET', path), 'routine'), m = merge(old, list, limit)
+    await call(ctx, 'PUT', path, { routine: { title: old.title, notes: NOTES, exercises: m.exercises } })
     const back = one(await call(ctx, 'GET', path), 'routine')
     const wrong = list.filter(i => !i.gone && !m.missing.includes(i.id) && !seen(back).some(e => e.id === i.id && e.kg.length && e.kg.every(k => Math.abs(k - (i.skip ? 0 : i.kg)) < 0.01)))
     if (wrong.length) throw new Fail(502, 'not-saved', 'Hevy did not keep the new weights. Please try again.')
