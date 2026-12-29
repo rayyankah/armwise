@@ -39,7 +39,7 @@ export function play({ list, unit, step: less, who, say, end, leave, saved, keep
   // Both trials began every session with ten minutes of easy movement.
   function warmup() {
     phase = 'warm'; clock = 0; $('.where').textContent = 'Warm-up'; $('.show').innerHTML = body('walk')
-    tell(`<h2>Warm up first</h2><p class="count small"><span data-left>${mmss(WARM)}</span></p><p>Walk on the spot, or go for a short walk.</p>`)
+    tell(`<h2>Warm up first</h2><p class="count small"><span data-left>${mmss(WARM)}</span></p><p>Put on your sleeve if you have one. Then walk on the spot, or go for a short walk.</p>`)
     buttons(`<button class="main" data-p="warm">I'm warm</button>${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`); focus('[data-p=warm]')
   }
   // They ended with stretches of 30 seconds.
@@ -56,7 +56,7 @@ export function play({ list, unit, step: less, who, say, end, leave, saved, keep
     $('.show').innerHTML = drawn(e); level(0)
     if (e.leg) tell(`<h2>${esc(e.name)}</h2><p class="load"><b>No weights</b></p><p>${BODY[e.key].how}</p>`)
     else tell(`<h2>${esc(e.name)}</h2><p class="load"><b>${say(e.w)}</b>${e.w ? ' in each hand' : ''}</p><p>${MOVES[e.key].how}</p>${tip ? `<p>${tip}</p>` : m.name ? `<p class="like">${art(m.id)}<span>That's about ${m.name}.</span></p>` : ''}`)
-    buttons(`<button class="main" data-p="go">${g.i || g.set ? 'Start this one' : 'Start'}</button>${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`)
+    buttons(`<button class="main" data-p="go">${g.i || g.set ? 'Start this one' : 'Start'}</button>${g.set ? '' : '<button class="plain" data-p="pass">Leave it out today</button>'}${example ? '<button class="plain" data-p="skip">Skip to the end</button>' : ''}`)
     focus('[data-p=go]')
   }
   function go() {
@@ -108,6 +108,8 @@ export function play({ list, unit, step: less, who, say, end, leave, saved, keep
     for (let i = list.length - 1; i >= g.i; i--) if (!list[i].leg) list.splice(i, 1)
     g.keys = list.map(e => e.key); total = list.reduce((n, x) => n + x.sets, 0) * REPS; save(); if (g.i >= list.length) over(); else ready()
   }
+  // A bad knee or a tired shoulder is no reason to stop. This one is left out today, and nothing else changes.
+  function pass() { g.i++; g.set = 0; save(); if (g.i >= list.length) over(); else ready() }
   function drop(key) { asking = false; if (!g.hurt.includes(key)) g.hurt.push(key); if (now()?.key === key) { g.i++; g.set = 0 } save(); if (g.i >= list.length) over(); else ready() }
 
   function finish() {
@@ -162,7 +164,7 @@ export function play({ list, unit, step: less, who, say, end, leave, saved, keep
   function pause() { paused = !paused; if (paused) stop(); going(); focus('[data-p=pause]') }
   const awake = () => navigator.wakeLock?.request('screen').then(l => { lock = l }).catch(() => {})
   const does = {
-    go, set: () => finishSet(count), heavy, warm: () => ready(), stretched, cooled: () => finish(), legs: b => legsOnly(b.dataset.key), next, fewer, pause, hurt, skip, leave: () => close(() => leave([])), close: () => close(),
+    go, set: () => finishSet(count), heavy, warm: () => ready(), stretched, cooled: () => finish(), legs: b => legsOnly(b.dataset.key), next, fewer, pause, hurt, pass, skip, leave: () => close(() => leave([])), close: () => close(),
     carry: () => { asking = false; paused = false; next() }, drop: b => drop(b.dataset.key), stop: b => { asking = false; const k = b.dataset.key; if (k && !g.hurt.includes(k)) g.hurt.push(k); g.i = list.length; finish() },
     sound: () => { setSound(!sound()); soundLabel() },
   }

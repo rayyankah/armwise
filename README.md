@@ -8,21 +8,27 @@ Try it without an account: https://armwise-app.vercel.app
 
 ## Why
 
-Treating breast cancer can leave the arm with lasting swelling, called lymphedema. In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They started very light and added weight slowly, and only if the arm had not got worse. Lifters usually take bigger steps: in 18 public gym logs that I checked, 99% of 1,085 weight increases were larger than a pound.
+Treating breast cancer can leave the arm with lasting swelling, called lymphedema. Women were told very different limits for that arm: [2 pounds by one doctor, 10 to 15 by others](https://content.time.com/time/health/article/0,8599,1915975,00.html), and [5 pounds](https://whyy.org/articles/09mkweight/) elsewhere. In 2011 a woman asked [on a breast cancer forum](https://forum.breastcancernow.org/t/maximum-weight-to-lift/23370): "how heavy is heavy???"
 
-In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13077146/), a 47-year-old user asked: "how do you increase the weights? How much can I lift?"
+In [a survey of 175 patients in Australia](https://pubmed.ncbi.nlm.nih.gov/19581236/), 70% meant to avoid strenuous use of that arm. But in [a trial of 141 women with lymphedema](https://pubmed.ncbi.nlm.nih.gov/19675330/), flare-ups were seen in 14% of those who lifted weights and 29% of those who didn't. They started very light and added weight slowly, and only if the arm had not got worse. Lifters usually take bigger steps: in 18 public gym logs that I checked, 99% of 1,085 weight increases were larger than a pound.
+
+In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13077146/), a 47-year-old user still asked: "how do you increase the weights? How much can I lift?"
 
 ## What it does
 
 1. **Set up.** You say that your doctor or therapist agrees, which arm was treated, what you want to lift again and on which days you train.
-2. **Train.** You warm up, do five exercises for the arms and four for the legs, and stretch. A figure shows each move while a voice counts to ten. The arms start at 1 lb, and the legs need no weights. The first workout has three exercises, the second has six, and the third has all nine.
+2. **Train.** You warm up, do five exercises for the arms and four for the legs, and stretch. A figure shows each move while a voice counts to ten. The arms start at 1 lb, and the legs need no weights. The first workout has three exercises, the second has six, and the third has all nine. You can leave out any exercise, for today or for good.
 3. **Say when it is too heavy.** The next set gets lighter at once, and so does the next workout. If the arm feels worse, you can go on with only your legs.
 4. **See what you did.** The workout ends with a sum, such as "You lifted the weight of a full kettle 150 times". It is saved in Hevy as a private workout.
 5. **Answer one question.** The next day, Armwise asks how the arm has been. If it is the same as usual and the rule allows it, the routine in Hevy gets half a pound heavier. You can undo it.
 6. **Go lighter when the arm is worse.** You pick the exercises that may have caused it, and those go back to the last weight that was fine.
 7. **Show your therapist.** The progress page has every weight, every bad day and both arm sizes, and it prints on one page.
 
-A row of everyday things fills up as the weights rise: a tin of soup, a full mug, a kettle, a bag of shopping, a grandchild. When you have lifted the real one at home, you mark it, and Armwise shows how your weights rose until you got there.
+## Everyday weights
+
+Next to the workout is a shelf with everyday things: a tin of soup, a full mug, a kettle, a newborn baby, a bag of shopping, a three-year-old. Each one has an answer. It says yes if your arm has already been fine with that weight, "in two bags" if you can share it between both arms, and otherwise the week in which you get there. You can type in the weight of anything else. While the arm is worse, there are no answers.
+
+When you have lifted the real thing at home, you mark it, and Armwise shows how your weights rose until you got there.
 
 ## The rule
 
@@ -36,8 +42,9 @@ A row of everyday things fills up as the weights rise: a tin of soup, a full mug
 | Still worse after a week | "Call your lymphedema therapist" | PAL protocol |
 | Fever, or hot red skin | Everything stops, and it says to call a doctor that day | [NHS](https://www.nhs.uk/conditions/lymphoedema/) |
 | A missed week | One step less for each week, if you agree | My own choice, because the papers don't say |
+| "Can I lift this?" | Yes only up to a weight that the arm was fine with in a workout | My own comparison. The trial did not test it |
 
-`npm run prove` puts 5,000 simulated half years through the rule. In the saved run it made 806,865 decisions and broke none of its ten promises ([results/rules.json](results/rules.json)).
+`npm run prove` puts 5,000 simulated half years through the rule. In the saved run it made 779,159 decisions and broke none of its 13 promises ([results/rules.json](results/rules.json)).
 
 ## Run it
 
@@ -45,7 +52,7 @@ You need Node 20 or newer. There is nothing to install.
 
 ```
 npm start          then open http://localhost:3000
-npm test           45 tests for the rule and the server
+npm test           47 tests for the rule and the server
 npm run prove      the 5,000 half years, about a minute
 ```
 

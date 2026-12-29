@@ -40,13 +40,13 @@ const TITLE = 'Armwise', NOTES = 'Armwise sets these weights. Your other changes
 const num = (v, lo, hi) => { if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new Fail(400, 'bad-input', 'One of the numbers is not possible.'); return v }
 function items(list) {
   if (!Array.isArray(list) || !list.length || list.length > 12) throw new Fail(400, 'bad-input', 'The list of exercises is empty.')
-  return list.map(i => { if (!/^[\w-]{4,40}$/.test(i.id || '')) throw new Fail(400, 'bad-input', 'An exercise is not known.'); return { id: i.id, add: i.add === true, kg: i.free === true ? null : Math.round(num(i.kg, 0, 200) * 1e4) / 1e4, sets: Math.round(num(i.sets, 1, 5)), skip: !!i.skip } })
+  return list.map(i => { if (!/^[\w-]{4,40}$/.test(i.id || '')) throw new Fail(400, 'bad-input', 'An exercise is not known.'); return { id: i.id, add: i.add === true, gone: i.gone === true, kg: i.free === true || i.gone === true ? null : Math.round(num(i.kg, 0, 200) * 1e4) / 1e4, sets: Math.round(num(i.sets, 1, 5)), skip: !!i.skip } })
 }
 const blank = i => ({ exercise_template_id: i.id, superset_id: null, rest_seconds: 60, pinned_notes: i.skip ? [{ content: SKIP }] : [], sets: Array.from({ length: i.sets }, () => ({ type: 'normal', weight_kg: i.skip ? 0 : i.kg, reps: 10 })) })
 // Hevy replaces the whole routine, so everything the person added is copied back unchanged.
 export function merge(routine, list) {
   const left = new Map(list.map(i => [i.id, i])), missing = []
-  const exercises = routine.exercises.map(e => {
+  const exercises = routine.exercises.filter(e => !left.get(e.exercise_template_id)?.gone).map(e => {
     const notes = (e.pinned_notes || []).map(n => ({ content: n.content })), i = left.get(e.exercise_template_id)
     const base = { exercise_template_id: e.exercise_template_id, superset_id: e.superset_id ?? null, rest_seconds: e.rest_seconds ?? null }
     if (!i) return { ...base, pinned_notes: notes, sets: e.sets.map(copy) }
@@ -55,7 +55,7 @@ export function merge(routine, list) {
     return { ...base, pinned_notes: [...notes.filter(n => n.content !== SKIP), ...(i.skip ? [{ content: SKIP }] : [])], sets: [...warm, ...blank(i).sets] }
   })
   // An exercise that is new in her plan is added. One that she took out of the routine herself stays out.
-  for (const i of left.values()) if (i.add) exercises.push(blank(i)); else missing.push(i.id)
+  for (const i of left.values()) if (i.gone) continue; else if (i.add) exercises.push(blank(i)); else missing.push(i.id)
   return { exercises, missing }
 }
 const copy = s => ({ type: s.type, weight_kg: s.weight_kg ?? null, reps: s.reps ?? null, distance_meters: s.distance_meters ?? null, duration_seconds: s.duration_seconds ?? null, custom_metric: s.custom_metric ?? null, ...(s.rep_range && { rep_range: s.rep_range }) })
@@ -90,12 +90,12 @@ const routes = {
   },
   'POST /api/plan': async (ctx, u, b) => {
     const list = items(b.items)
-    if (!b.routine) { const r = one(await call(ctx, 'POST', '/v1/routines', { routine: { title: TITLE, folder_id: null, notes: NOTES, exercises: list.map(blank) } }), 'routine'), back = one(await call(ctx, 'GET', '/v1/routines/' + encodeURIComponent(r.id)), 'routine'); return { routine: r.id, now: seen(back), missing: [] } }
+    if (!b.routine) { const r = one(await call(ctx, 'POST', '/v1/routines', { routine: { title: TITLE, folder_id: null, notes: NOTES, exercises: list.filter(i => !i.gone).map(blank) } }), 'routine'), back = one(await call(ctx, 'GET', '/v1/routines/' + encodeURIComponent(r.id)), 'routine'); return { routine: r.id, now: seen(back), missing: [] } }
     if (!/^[\w-]{8,60}$/.test(b.routine)) throw new Fail(400, 'bad-input', 'The routine is not known.')
     const path = '/v1/routines/' + b.routine, old = one(await call(ctx, 'GET', path), 'routine'), m = merge(old, list)
     await call(ctx, 'PUT', path, { routine: { title: old.title, notes: NOTES, exercises: m.exercises } })
     const back = one(await call(ctx, 'GET', path), 'routine')
-    const wrong = list.filter(i => !m.missing.includes(i.id) && !seen(back).some(e => e.id === i.id && e.kg.length && e.kg.every(k => Math.abs(k - (i.skip ? 0 : i.kg)) < 0.01)))
+    const wrong = list.filter(i => !i.gone && !m.missing.includes(i.id) && !seen(back).some(e => e.id === i.id && e.kg.length && e.kg.every(k => Math.abs(k - (i.skip ? 0 : i.kg)) < 0.01)))
     if (wrong.length) throw new Fail(502, 'not-saved', 'Hevy did not keep the new weights. Please try again.')
     return { routine: b.routine, title: back.title, now: seen(back), missing: m.missing }
   },

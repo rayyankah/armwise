@@ -35,9 +35,10 @@ const trained = (s, x) => (x.ex && s.exercises.some(e => x.ex[e.id]?.length))
 export const mine = (s, sessions) => sessions.filter(x => trained(s, x) && new Date(x.start) >= new Date(s.started)).sort((a, b) => new Date(a.start) - new Date(b.start))
 export const lastSession = (s, sessions) => mine(s, sessions).at(-1) || null
 
+// s.off: exercises that she can't do, for example because of a knee or a shoulder. They stay out until she wants them back.
 // The home programme taught at most three new exercises in a session, so a beginner gets three, then six, then all nine.
 export function opened(s, sessions) {
-  const all = [...s.exercises, ...(s.legs || [])].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
+  const all = [...s.exercises, ...(s.legs || [])].filter(e => !s.off?.includes(e.key)).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
   return s.slow ? all.slice(0, 3 * (mine(s, sessions).length + 1)) : all
 }
 
@@ -61,7 +62,7 @@ export function decide(s, sessions, answer, suspects, now) {
   const step = s.step, own = mine(s, sessions), n = structuredClone(s), changes = [], t = new Date(now).toISOString()
   const wasOpen = !!s.open
   if (answer === 'worse') n.open = s.open || t; else n.open = null
-  for (const e of s.exercises) {
+  for (const e of s.exercises.filter(e => !s.off?.includes(e.key))) {
     const p = n.plan[e.key], from = p.w, was = p.skip, since = own.filter(x => new Date(x.start) >= new Date(p.since) && x.ex[e.id]?.length)
     let why
     if (answer === 'worse') {
@@ -144,6 +145,15 @@ export function fresh({ exercises, unit, step, now, weights = {}, ...rest }) {
 export function best(s) {
   const c = s.exercises.map(e => s.plan[e.key].calm).filter(x => x !== null)
   return c.length ? Math.max(...c) : 0
+}
+
+// Her own workouts answer how heavy is too heavy. w: what one hand would carry. The dates count on a good week every week.
+export function canLift(s, w, now) {
+  if (s.open || s.stopped) return null
+  const b = best(s), used = s.exercises.filter(e => !s.off?.includes(e.key) && !s.plan[e.key].skip); if (w <= b + 1e-6) return { how: 'yes' }
+  const top = used.reduce((m, e) => (!m || s.plan[e.key].w > m.w || (s.plan[e.key].w === m.w && s.plan[e.key].since < m.since) ? s.plan[e.key] : m), null); if (!top) return null
+  const weeks = Math.ceil((w - top.w) / s.step - 1e-6); if (weeks <= 0) return { how: 'next' }
+  return { how: w / 2 <= b + 1e-6 ? 'both' : 'later', at: Math.max(+new Date(now) + DAY, +new Date(top.since) + (weeks * WEEK + 2) * DAY) }
 }
 
 // Arm size: the trial sent a woman for a check when the arm grew 5% and the gap between both arms grew 5% too.

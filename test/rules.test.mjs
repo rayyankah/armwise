@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'
-import { fresh, decide, afterBreak, weeksOff, toKg, EXERCISES, DAY, best, days, nextDay, armChange, LEGS, opened, lighten, rebuild } from '../public/rules.js'
+import { canLift, fresh, decide, afterBreak, weeksOff, toKg, EXERCISES, DAY, best, days, nextDay, armChange, LEGS, opened, lighten, rebuild } from '../public/rules.js'
 import { equals } from '../public/things.js'; import { ruth, session as made } from '../public/sample.js'
 const T0 = Date.UTC(2026, 0, 5), at = d => new Date(T0 + d * DAY).toISOString(), ex = EXERCISES.map(e => ({ key: e.key, name: e.name, id: e.key.toUpperCase() }))
 const make = (o = {}) => fresh({ exercises: ex, unit: 'lb', now: at(0), ...o })
@@ -49,3 +49,18 @@ test('a new phone finds the plan in Hevy and decides the same as the old one', (
   let s = make({ legs }), l = []; for (let w = 0; w < 5; w++) { for (const d of [1, 4]) { const x = session(s, w * 7 + d); l.push(x) } const bad = w === 3, r = decide(s, l, bad ? 'worse' : 'calm', bad ? ['curl'] : [], at(w * 7 + 8)); l.at(-1).note = { answer: bad ? 'worse' : 'calm', suspects: bad ? ['curl'] : [] }; s = r.state }
   const now = Object.fromEntries(s.exercises.map(e => [e.key, s.plan[e.key].w])), n = rebuild(fresh({ exercises: ex, legs, unit: 'lb', now: at(37), weights: now }), l); assert.equal(n.checks.length, 5); assert.deepEqual(n.checks[3].suspects, ['curl']); assert.equal(n.open, null); assert.equal(n.slow, false); assert.equal(best(n), best(s)); assert.equal(n.started, l[0].start)
   const next = [...l, session(s, 38), session(s, 41)], up = v => decide(v, next, 'calm', [], at(46)).changes.map(c => c.to); assert.deepEqual(up(n), up(s)) })
+
+test('what she can lift comes from her own workouts', () => {
+  const s = make({}), at0 = Date.parse(s.started), set = (w, calm, since = s.started) => ({ ...s, plan: Object.fromEntries(s.exercises.map(e => [e.key, { w, calm, since, skip: false }])) })
+  assert.equal(canLift(set(1, null), 1, at0).how, 'next') // nothing is known before the first answer
+  const x = set(5, 4.5); assert.equal(canLift(x, 4.5, at0).how, 'yes'); assert.equal(canLift(x, 5, at0).how, 'next'); assert.equal(canLift(x, 9, at0).how, 'both'); assert.equal(canLift(x, 9.5, at0).how, 'later')
+  assert.equal(Math.round(days(at0, canLift(x, 15.5, at0).at)), 21 * 7 + 2) // half a pound a week, and a day for the answer
+  assert.equal(canLift({ ...x, open: s.started }, 1, at0), null); assert.equal(canLift({ ...x, stopped: s.started }, 1, at0), null) // no answer while the arm is worse
+  assert.ok(canLift(set(5, 4.5, new Date(at0 - 90 * DAY).toISOString()), 20, at0).at > at0) // never a date in the past
+})
+test('an exercise she cannot do stays out, and the others go on', () => {
+  const s = { ...make({ legs: LEGS.map(e => ({ key: e.key, name: e.name, id: 'L' + e.key })) }), off: ['raise', 'lunge'] }, l = [1, 4].map(d => session(s, d))
+  assert.ok(!opened(s, []).some(e => ['raise', 'lunge'].includes(e.key))); assert.equal(opened(s, []).length, 7)
+  const r = decide(s, l, 'calm', [], Date.parse(s.started) + 8 * DAY); assert.ok(!r.changes.some(c => c.key === 'raise')); assert.equal(r.state.plan.raise.w, 1); assert.equal(r.state.plan.row.w, 1.5)
+  const w = decide(s, l, 'worse', [], Date.parse(s.started) + 8 * DAY); assert.equal(w.state.plan.raise.w, 1); assert.equal(w.state.plan.row.w, .5)
+})
