@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Set a limit for your patient | Armwise</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
+<body><header><a class="logo" href="/">Armwise</a></header><main><div class="setup limit"><h1>What is the most your patient may lift?</h1><p>Armwise never goes above this weight. It counts for each hand.</p>
+<div class="dial"><button data-by="-1" aria-label="Lighter">−</button><output id="w">5 lb</output><button data-by="1" aria-label="Heavier">+</button></div>
+<div class="row chips"><button data-unit="lb" aria-pressed="true">Pounds</button><button data-unit="kg" aria-pressed="false">Kilograms</button><button data-none aria-pressed="false">No limit</button></div>
+<div class="scan"><div id="code" role="img" aria-label="QR code with the limit"></div><div><h2>Your patient scans this.</h2><p>Or send her the link. The weight is only in the link, and Armwise doesn't store it for you.</p><div class="row"><button class="main" id="copy">Copy the link</button></div></div></div>
+<p><a href="/plan.html">Read the plan</a></p></div></main><footer><p>Armwise is not medical advice.</p></footer><script type="module" src="/limit.js"></script></body></html>

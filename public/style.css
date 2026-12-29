@@ -52,8 +52,8 @@ summary { cursor: pointer; min-height: 44px; padding: 10px 0; color: var(--soft)
 
 /* The person */
 .figure { display: block; max-width: 100%; height: 100% } .figure .torso, .figure .leg, .figure polyline { fill: none; stroke-linecap: round; stroke-linejoin: round }
-.figure .body { opacity: .17 } .torso { stroke: var(--ink); stroke-width: 42 } .leg { stroke: var(--ink); stroke-width: 24 } .skull { fill: var(--ink) } .ground { stroke: var(--ink); stroke-width: 3; stroke-linecap: round } .bench { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; opacity: .35 }
-.arm { stroke: var(--ink); stroke-width: 18 } .far polyline { stroke: var(--ink); opacity: .28; stroke-width: 16 } .far circle { fill: var(--ink); opacity: .28 } .weight { fill: var(--sun); stroke: var(--ink); stroke-width: 6 } .grip { fill: var(--ink) }
+.figure { mix-blend-mode: multiply; --skin: #d8d6d5 } .body .torso, .body .leg, .neck { stroke: var(--skin); stroke-linecap: round } .torso { stroke-width: 44 } .leg { stroke: var(--ink); stroke-width: 26 } .neck { stroke-width: 17 } .skull { fill: var(--skin) } .ground { stroke: var(--ink); stroke-width: 3; stroke-linecap: round } .bench { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; opacity: .35 }
+.arm { stroke: var(--ink); stroke-width: 18 } .far polyline { stroke: #a8a5a3; stroke-width: 16 } .far path { fill: #a8a5a3 } .weight { fill: var(--sun); stroke: var(--ink); stroke-width: 6; stroke-linejoin: round } .grip { fill: var(--ink) }
 
 /* The workout */
 .player { --level: 0; position: fixed; inset: 0; z-index: 5; background: #fff; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: max(12px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-bottom)); animation: rise .34s var(--slow); overflow: hidden }
@@ -63,14 +63,23 @@ summary { cursor: pointer; min-height: 44px; padding: 10px 0; color: var(--soft)
 .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 60px; align-items: center; max-width: 1060px; width: 100%; margin: 0 auto; min-height: 0 }
 .show { height: 100%; min-height: 0; display: grid; place-items: center } .show .figure { max-height: 440px }
 .tell h2 { font-size: clamp(30px, 4vw, 46px); letter-spacing: -.025em } .tell p { font-size: 19px; margin-bottom: 10px } .tell.in > * { animation: rise .3s var(--slow) backwards } .tell.in > :nth-child(2) { animation-delay: .04s } .tell.in > :nth-child(3) { animation-delay: .08s }
-.load b { font: 800 34px var(--head); letter-spacing: -.02em } .like { display: flex; align-items: center; gap: 12px } .like svg { width: 40px }
+.load b { font: 800 46px/1 var(--head); letter-spacing: -.04em } .like { display: flex; align-items: center; gap: 12px } .like svg { width: 40px }
 .count { font: 800 clamp(96px, 19vh, 170px)/1 var(--head) !important; letter-spacing: -.05em; margin: 0 0 6px; font-variant-numeric: tabular-nums } .count span { display: inline-block; animation: pop .26s var(--slow) } .count [data-left] { animation: none }
-.tens { display: grid; grid-template-columns: repeat(10, minmax(0, 40px)); gap: 6px; margin: 0 } .tens i { opacity: .16; transition: opacity .2s, transform .35s var(--slow); transform: scale(.82) } .tens i.on { opacity: 1; transform: none } .tens svg, .wall svg { display: block; width: 100% }
+.tens { display: grid; grid-template-columns: repeat(10, minmax(0, 40px)); gap: 6px; margin: 0 } .tens i { opacity: .14 } .tens i.on { opacity: 1; animation: fall .34s cubic-bezier(.5, 0, .8, .55) } .tens svg, .wall svg { display: block; width: 100% }
 .pbar { justify-content: center; margin: 0; padding-top: 12px } .pbar .plain { padding: 0 6px } .more .plain { text-align: left; justify-content: flex-start }
 .player button:not(.plain):not(.main) { background: rgba(255, 255, 255, .72) }
-.ended { grid-template-rows: auto minmax(0, 1fr) auto } .ended .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) }
-.sum p { font-size: clamp(20px, 2.6vw, 28px); margin: 0 } .sum h2 { font-size: clamp(42px, 6.4vw, 82px); line-height: .98; letter-spacing: -.035em; margin: 4px 0 10px } .sum .times { font: 700 clamp(26px, 3.4vw, 40px)/1.1 var(--head) } .sum .times b { font: 800 clamp(60px, 9vw, 118px)/1 var(--head); letter-spacing: -.045em; font-variant-numeric: tabular-nums }
-.wall { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 5px } .wall i { opacity: 0; transform: scale(.4); transition: opacity .2s, transform .4s var(--slow) } .wall i.on { opacity: 1; transform: none }
+.ended { display: block; padding: 0 } .ended .ptop { display: none } .ended .stage { display: block; position: absolute; inset: 0; max-width: none } .ended .pbar { position: absolute; right: max(24px, 5vw); top: clamp(24px, 6vh, 52px); padding: 0 }
+.sum { padding: clamp(24px, 6vh, 52px) max(24px, 5vw) 0 } .sum h2 { font: 800 clamp(38px, 6.6vw, 92px)/.98 var(--head); letter-spacing: -.04em; margin: 0; max-width: 11em } .sum h2 b { font-weight: 800; font-variant-numeric: tabular-nums } .sum p { font-size: clamp(18px, 2vw, 24px); margin: 14px 0 0 }
+.wall { position: absolute; inset: auto 0 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 48px); mask-image: linear-gradient(transparent, #000 48px) } .wall i { position: absolute; width: var(--size); left: calc(50% + var(--x) * var(--size)); bottom: calc(var(--y) * var(--size) * .84); opacity: 0; transform: translateY(-75vh) rotate(calc(var(--r) * -6)) } .wall i.on { opacity: 1; transform: rotate(var(--r)); transition: transform .52s cubic-bezier(.5, 0, .8, .55), opacity .05s }
+
+@media (min-width: 721px) and (min-height: 480px) and (max-aspect-ratio: 1/1) {
+  .stage { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto } .show { align-items: end } .show .figure { max-height: none } .tell { width: min(600px, 100%); min-height: 400px; margin: 10px auto 0 } .tell h2 { font-size: 52px } .load b { font-size: 72px } .tell .soft { font-size: 21px; color: var(--ink) } .pbar { padding: 10px 0 14px } .ended .pbar { top: 40px }
+}
+@media (min-width: 721px) and (min-height: 480px) and (min-aspect-ratio: 1/1) {
+  .player:not(.ended) { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); column-gap: clamp(28px, 5vw, 84px); padding-inline: max(28px, 5vw) } .player:not(.ended) .stage { display: contents } .ptop { grid-column: 1 / -1 }
+  .show { position: relative; grid-column: 1; grid-row: 2 / 4; align-items: end } .show .figure { max-height: none } .tell { position: relative; grid-column: 2; grid-row: 2; align-self: center } .player:not(.ended) .pbar { grid-column: 2; grid-row: 3; justify-content: flex-start; padding-bottom: 14px }
+  .tell h2 { font-size: clamp(34px, 4.6vw, 60px); line-height: 1.02; letter-spacing: -.035em } .load b { font-size: clamp(52px, 11vh, 92px); line-height: 1; letter-spacing: -.045em } .tell .soft { font-size: 21px; color: var(--ink) } .tens { grid-template-columns: repeat(10, minmax(0, 48px)) } .count { font-size: clamp(110px, min(34vh, 24vw), 300px) !important; line-height: .86; margin: 6px 0 14px } .count.small, .count:has([data-left]) { font-size: clamp(72px, min(20vh, 13vw), 170px) !important }
+}
 
 /* Something she can lift again */
 .moment { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; background: #fff; color: var(--ink); padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); overflow: hidden auto }
@@ -95,24 +104,26 @@ label { display: block } input:not([type=checkbox]) { font: inherit; padding: 10
 footer { border-top: 1px solid var(--line); padding-block: 18px 32px; font-size: 16px; color: var(--soft); display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: baseline } footer p { margin: 0 } footer a { margin-right: 18px; display: inline-block; padding: 6px 0 }
 #msg { width: max-content; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 12px; max-width: min(560px, 92vw); z-index: 9; animation: up .3s var(--slow) } #msg button { margin-left: 14px; color: #fff }
 
-@keyframes rise { from { opacity: 0; transform: translateY(14px) } } @keyframes up { from { opacity: 0; transform: translate(-50%, 14px) } } @keyframes pop { from { opacity: .2; transform: scale(.8) } } @keyframes mark { from { background-size: 0 100% } } @keyframes turn { to { transform: rotate(1turn) } }
+@keyframes fall { from { transform: translateY(-110px) rotate(-14deg); opacity: 0 } 25% { opacity: 1 } } @keyframes rise { from { opacity: 0; transform: translateY(14px) } } @keyframes up { from { opacity: 0; transform: translate(-50%, 14px) } } @keyframes pop { from { opacity: .2; transform: scale(.8) } } @keyframes mark { from { background-size: 0 100% } } @keyframes turn { to { transform: rotate(1turn) } }
 @media (min-width: 900px) { .hero { grid-template-columns: 1.25fr 1fr } .today { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } .why { grid-template-columns: 1fr 1fr } }
 @media (max-width: 899px) { .live { order: -1 } .live .figure { height: 210px } .hero { padding-top: 6px } }
 @media (max-width: 720px) and (min-height: 480px), (max-width: 560px) {
   body { font-size: 17px } header, main, footer { padding-inline: 18px } header { gap: 4px 10px } .logo { font-size: 22px } nav a { padding: 10px 8px; font-size: 16px } #who { font-size: 16px } .hero p { font-size: 18px } .live { border-radius: 18px } .live .figure { height: 170px }
   .hero .row > *, .card .two > * { flex: 1 1 auto; white-space: nowrap } .card { padding: 22px 20px 18px; border-radius: 18px } .things { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 10px } .row button:not(.plain) { padding-inline: 16px } .pic { width: 76px; height: 76px } .things b { font-size: 16px }
-  .stage, .ended .stage { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 6px } .ended .stage { grid-template-rows: auto auto; align-content: center; gap: 22px } .tell { min-height: 262px } .tell h2 { font-size: 29px; margin-bottom: 4px } .tell p { font-size: 17px } .count { font-size: 92px !important } .player { padding-inline: 18px } .pbar > button:not(.plain) { flex: 1 1 42% } .wall { grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 3px }
+  .stage { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 6px } .ended .pbar { inset: auto 18px 18px; z-index: 1 } .sum { padding: 34px 18px 0 } .tell { min-height: 262px } .tell h2 { font-size: 29px; margin-bottom: 4px } .tell p { font-size: 17px } .count { font-size: 92px !important } .player { padding-inline: 18px } .pbar > button:not(.plain) { flex: 1 1 42% }
   .week { grid-template-columns: repeat(4, 1fr) } .measure { grid-template-columns: 1fr } .add { grid-template-columns: 1fr }
 }
 @media (max-width: 560px) and (min-height: 480px) and (max-height: 700px) {
-  .tell { min-height: 0 } .tell h2 { font-size: 25px } .count { font-size: 62px !important; margin: 0 0 2px } .pbar { gap: 2px 10px; padding-top: 6px } .pbar button:not(.plain) { min-height: 46px; padding: 8px 10px }
+  .tell { min-height: 0 } .load b { font-size: 34px } .tell h2 { font-size: 25px } .count { font-size: 62px !important; margin: 0 0 2px } .pbar { gap: 2px 10px; padding-top: 6px } .pbar button:not(.plain) { min-height: 46px; padding: 8px 10px }
 }
 @media (max-height: 479px) {
   .player { padding-block: 4px 8px } .ptop { min-height: 44px } .stage { gap: 8px 28px } .tell h2 { font-size: 24px; margin-bottom: 2px } .tell p { font-size: 16px; margin-bottom: 4px } .count { font-size: 68px !important; margin: 0 } .load b { font-size: 24px }
-  .pbar { padding-top: 6px; flex-wrap: nowrap } .pbar button:not(.plain) { min-height: 44px; padding: 8px 16px } .pbar .plain { font-size: 16px } .sum h2 { font-size: 36px } .sum .times b { font-size: 56px } .wall { max-width: 330px; gap: 2px }
+  .pbar { padding-top: 6px; flex-wrap: nowrap } .pbar button:not(.plain) { min-height: 44px; padding: 8px 16px } .pbar .plain { font-size: 16px } .sum { padding-top: 14px } .sum h2 { font-size: 40px } .sum p { margin-top: 4px; font-size: 16px } .ended .pbar { top: 14px }
 }
-@media (min-height: 480px) and (max-height: 560px) and (min-width: 721px) { .count { font-size: 84px !important } }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important } }
 @media print { header, footer, .noprint, button { display: none !important } main { max-width: none; padding: 0 } body { font-size: 12pt } .record { gap: 18pt; padding: 0 } .multi { grid-template-columns: repeat(3, 1fr) } .printonly { display: block !important } }
 .printonly { display: none }
-.legs .thin { stroke-width: 14 } .legs .far polyline { fill: none } .legs .soft-arm, .legs .soft-leg { opacity: .3 } .legs .far .thin { opacity: .16 } .legs .leg { stroke-width: 22 }
+.legs .thin { stroke-width: 14 } .legs .far polyline { fill: none } .legs .soft-arm, .legs .soft-leg { opacity: .3 } .legs .far .thin { stroke: #dfdddb } .legs .leg { stroke-width: 22 }
+.scene header, .scene footer, .scene .shelf { display: none } .scene #top:empty + .today { display: block; padding: 0 } .scene main { padding: 0; min-height: 0 } .scene .card { border-radius: 0; min-height: 100vh; padding: 18px 24px 14px } .scene .plan td { padding: 6px 0 } .scene .card p { margin-bottom: 8px } .scene .row { margin-top: 12px }
+.dial { display: flex; align-items: center; gap: 18px; margin: 20px 0 } .dial button { width: 64px; min-height: 64px; padding: 0; font-size: 30px } .dial output { font: 800 clamp(48px, 9vw, 84px)/1 var(--head); letter-spacing: -.035em; min-width: 3.1em; text-align: center; font-variant-numeric: tabular-nums }
+.scan { display: grid; grid-template-columns: 230px 1fr; gap: 28px; align-items: center; margin: 30px 0 20px } #code svg { width: 100%; display: block; border: 2px solid var(--ink); border-radius: 14px } @media (max-width: 560px) { .scan { grid-template-columns: 1fr } #code { max-width: 260px } }

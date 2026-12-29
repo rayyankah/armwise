@@ -1,13 +1,15 @@
 {
   "date": "2026-12-29",
   "histories": 5000,
-  "decisions": 779159,
-  "weights that went up": 177934,
-  "worse answers": 22418,
-  "breaks": 10635,
-  "too heavy": 12931,
-  "exercises taken out": 748,
-  "answers to \"can I lift this?\"": 1124564,
+  "decisions": 780078,
+  "weights that went up": 170156,
+  "worse answers": 22518,
+  "breaks": 10583,
+  "too heavy": 13002,
+  "exercises taken out": 785,
+  "limits from a therapist": 1246,
+  "workouts saved twice": 10864,
+  "answers to \"can I lift this?\"": 1127420,
   "broken": {
     "changed an exercise that she took out": 0,
     "said yes to a weight that no calm arm had lifted": 0,
@@ -21,7 +23,10 @@
     "got heavier after a break": 0,
     "below zero": 0,
     "more than three new exercises in a workout": 0,
-    "heavier after \"too heavy\"": 0
+    "heavier after \"too heavy\"": 0,
+    "went above the therapist's limit": 0,
+    "said yes above the therapist's limit": 0,
+    "counted two workouts on one day as two": 0
   },
   "broken in total": 0
 }

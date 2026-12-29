@@ -1,5 +1,8 @@
 // A side view of a person doing each exercise. Angles: 0 points down, 90 forward, 180 up.
 const UP = 62, FORE = 60
+// A dumbbell seen from the end is a hexagon.
+const hex = r => 'M' + Array.from({ length: 6 }, (_, i) => `${(Math.cos(i * Math.PI / 3) * r).toFixed(1)} ${(Math.sin(i * Math.PI / 3) * r).toFixed(1)}`).join('L') + 'Z'
+const neckLine = (n, h) => `x1="${n[0]}" y1="${n[1]}" x2="${h[0]}" y2="${h[1]}"`
 const stand = { hip: [150, 196], neck: [150, 96], head: [154, 58], legs: [[150, 196], [152, 252], [148, 306], [168, 306]] }
 export const MOVES = {
   row: { how: 'Lean forward with a flat back. Pull both weights up to your waist, then let them down slowly.', hip: [112, 176], neck: [196, 118], head: [232, 92], legs: [[112, 176], [134, 240], [114, 306], [134, 306]], from: [4, 2], to: [-72, 14] },
@@ -17,9 +20,9 @@ export function figure(key) {
   const high = Math.min(...[0, .25, .5, .75, 1].map(k => { const mix = i => m.from[i] + (m.to[i] - m.from[i]) * k; return at(at(m.neck, mix(0), UP), mix(1), FORE)[1] })), top = Math.min(6, Math.floor(high - 28))
   return `<svg class="figure" viewBox="20 ${top} 300 ${318 - top}" role="img" aria-label="A person doing this exercise">
     <line class="ground" x1="30" x2="310" y1="315" y2="315"/>${m.bench ? '<path class="bench" d="M52 238H226M76 238V315M204 238V315"/>' : ''}
-    <g class="far"><polyline data-far/><circle r="15" data-fw/></g>
-    <g class="body"><polyline class="leg" points="${pts(m.legs)}"/><line class="torso" x1="${m.hip[0]}" y1="${m.hip[1]}" x2="${m.neck[0]}" y2="${m.neck[1]}"/><circle class="skull" cx="${m.head[0]}" cy="${m.head[1]}" r="24"/></g>
-    <polyline class="arm" data-near/><circle class="weight" r="17" data-nw/><circle class="grip" r="5" data-ng/></svg>`
+    <g class="far"><polyline data-far/><path d="${hex(18)}" data-fw/></g>
+    <g class="body"><line class="neck" ${neckLine(m.neck, m.head)}/><polyline class="leg" points="${pts(m.legs)}"/><line class="torso" x1="${m.hip[0]}" y1="${m.hip[1]}" x2="${m.neck[0]}" y2="${m.neck[1]}"/><circle class="skull" cx="${m.head[0]}" cy="${m.head[1]}" r="24"/></g>
+    <polyline class="arm" data-near/><g data-nw><path class="weight" d="${hex(20)}"/><path class="grip" d="${hex(6)}"/></g></svg>`
 }
 // k runs from 0 (weights down) to 1 (weights up).
 export function pose(svg, key, k) {
@@ -28,7 +31,7 @@ export function pose(svg, key, k) {
   const arm = s => { const e = at(s, mix(0), UP), h = at(e, mix(1), FORE); return [s, e, h] }
   const near = arm(m.neck), far = arm([m.neck[0] + 9, m.neck[1] - 5]), $ = q => svg.querySelector(q)
   $('[data-near]').setAttribute('points', pts(near)); $('[data-far]').setAttribute('points', pts(far))
-  for (const [q, p] of [['[data-nw]', near[2]], ['[data-ng]', near[2]], ['[data-fw]', far[2]]]) { const c = $(q); c.setAttribute('cx', p[0].toFixed(1)); c.setAttribute('cy', p[1].toFixed(1)) }
+  for (const [q, p] of [['[data-nw]', near[2]], ['[data-fw]', far[2]]]) $(q).setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`)
 }
 // One repetition: up, a short hold, down slowly, a short hold.
 export const REP = 3400
@@ -62,7 +65,7 @@ export const BODY = {
 export function body(key) {
   const m = BODY[key], tops = [0, .5, 1].map(k => { const p = m.at(k); return Math.min(p.head[1] - 24, ...p.hands.map(h => h[1] - 10)) }), top = Math.min(6, Math.floor(Math.min(...tops) - 6))
   return `<svg class="figure legs" viewBox="20 ${top} 300 ${318 - top}" role="img" aria-label="A person doing this"><line class="ground" x1="30" x2="310" y1="315" y2="315"/>${m.set || ''}
-    <g class="far"><polyline data-farleg/><polyline class="thin" data-fararm/></g><g class="body"><line class="torso" data-torso/><circle class="skull" r="24" data-skull/></g>
+    <g class="far"><polyline data-farleg/><polyline class="thin" data-fararm/></g><g class="body"><line class="neck" data-neck/><line class="torso" data-torso/><circle class="skull" r="24" data-skull/></g>
     <polyline class="${LIGHT.has(key) ? 'leg soft-leg' : 'leg'}" data-leg/><polyline class="${LIGHT.has(key) ? 'arm' : 'arm soft-arm'}" data-arm/></svg>`
 }
 const LIGHT = new Set(['reach', 'open'])
@@ -72,7 +75,7 @@ export function bodyPose(svg, key, k, n = 0) {
   const leg = (f, i) => { const hip = m.front ? up(p.hip, i ? -7 : 7, 0) : p.hip; return pts([hip, joint(hip, f, THIGH, SHIN, m.front && i ? 1 : -1), f, up(f, ...(!i && p.toe || [m.front ? (i ? -16 : 16) : 20, 0]))]) }
   const arm = (h, i) => { const s = m.front ? up(p.neck, i ? -16 : 16, 4) : i ? up(p.neck, 9, -5) : p.neck; return pts([s, joint(s, h, UP, FORE, m.front ? (i ? 1 : -1) : 1), h]) }
   set($('[data-leg]'), { points: leg(p.feet[0], 0) }); set($('[data-farleg]'), { points: leg(p.feet[1], 1) }); set($('[data-arm]'), { points: arm(p.hands[0], 0) }); set($('[data-fararm]'), { points: arm(p.hands[1], 1) })
-  set($('[data-torso]'), { x1: p.hip[0], y1: p.hip[1], x2: p.neck[0], y2: p.neck[1] }); set($('[data-skull]'), { cx: p.head[0], cy: p.head[1] })
+  set($('[data-torso]'), { x1: p.hip[0], y1: p.hip[1], x2: p.neck[0], y2: p.neck[1] }); set($('[data-neck]'), { x1: p.neck[0], y1: p.neck[1], x2: p.head[0], y2: p.head[1] }); set($('[data-skull]'), { cx: p.head[0], cy: p.head[1] })
 }
 // For the legs the slow part comes first: down, a short stop, and up again.
 export const dip = ms => { const t = (ms % REP) / REP; return t < .5 ? ease(t / .5) : t < .58 ? 1 : t < .92 ? 1 - ease((t - .58) / .34) : 0 }

@@ -1,4 +1,5 @@
 // Talks to Hevy. There is no database: the tokens live in an encrypted cookie that the page's own scripts can't read.
+import { TITLE, blank, copy, limitIn, merge, notes, seen } from '../public/routine.js'
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
 const env = k => (process.env[k] || '').trim(), API = 'https://api.hevyapp.com', TOKEN = 'https://hevy.com/api/token'
 class Fail extends Error { constructor(status, code, text) { super(text); this.status = status; this.code = code } }
@@ -24,7 +25,9 @@ async function token(form) {
 }
 async function call(ctx, method, path, data) {
   if (Date.now() > ctx.s.t) { const n = await token({ grant_type: 'refresh_token', refresh_token: ctx.s.r }); ctx.s = { ...ctx.s, a: n.a, r: n.r || ctx.s.r, t: n.t }; ctx.changed = true }
-  const r = await send(API + path, { method, headers: { Authorization: 'Bearer ' + ctx.s.a, ...(data && { 'Content-Type': 'application/json' }) }, body: data && JSON.stringify(data) }), text = await r.text()
+  const t0 = Date.now(), r = await send(API + path, { method, headers: { Authorization: 'Bearer ' + ctx.s.a, ...(data && { 'Content-Type': 'application/json' }) }, body: data && JSON.stringify(data) }), text = await r.text()
+  // The judges' page lists these calls. Ids are cut short, and nothing personal is in them.
+  ctx.calls?.push([method, path.split('?')[0].replace(/[\w-]{16,}/g, m => m.slice(0, 8) + '...'), r.status, Date.now() - t0])
   let j = {}; try { j = JSON.parse(text) } catch {}
   if (r.ok) return j
   if (r.status === 401) throw new Fail(401, 'signed-out', 'Hevy asks you to connect again.')
@@ -36,31 +39,13 @@ async function call(ctx, method, path, data) {
   throw new Fail(r.status >= 500 ? 503 : 400, 'refused', 'Hevy refused this. Nothing was changed.')
 }
 const one = (j, k) => { const v = j[k] ?? j; return Array.isArray(v) ? v[0] : v }
-const TITLE = 'Armwise', NOTES = 'Armwise sets these weights. Your other changes to this routine are kept.', SKIP = 'Skip this one for now.'
 const num = (v, lo, hi) => { if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new Fail(400, 'bad-input', 'One of the numbers is not possible.'); return v }
 function items(list) {
   if (!Array.isArray(list) || !list.length || list.length > 12) throw new Fail(400, 'bad-input', 'The list of exercises is empty.')
   return list.map(i => { if (!/^[\w-]{4,40}$/.test(i.id || '')) throw new Fail(400, 'bad-input', 'An exercise is not known.'); return { id: i.id, add: i.add === true, gone: i.gone === true, kg: i.free === true || i.gone === true ? null : Math.round(num(i.kg, 0, 200) * 1e4) / 1e4, sets: Math.round(num(i.sets, 1, 5)), skip: !!i.skip } })
 }
-const blank = i => ({ exercise_template_id: i.id, superset_id: null, rest_seconds: 60, pinned_notes: i.skip ? [{ content: SKIP }] : [], sets: Array.from({ length: i.sets }, () => ({ type: 'normal', weight_kg: i.skip ? 0 : i.kg, reps: 10 })) })
-// Hevy replaces the whole routine, so everything the person added is copied back unchanged.
-export function merge(routine, list) {
-  const left = new Map(list.map(i => [i.id, i])), missing = []
-  const exercises = routine.exercises.filter(e => !left.get(e.exercise_template_id)?.gone).map(e => {
-    const notes = (e.pinned_notes || []).map(n => ({ content: n.content })), i = left.get(e.exercise_template_id)
-    const base = { exercise_template_id: e.exercise_template_id, superset_id: e.superset_id ?? null, rest_seconds: e.rest_seconds ?? null }
-    if (!i) return { ...base, pinned_notes: notes, sets: e.sets.map(copy) }
-    left.delete(i.id)
-    const warm = e.sets.filter(s => s.type === 'warmup').map(copy)
-    return { ...base, pinned_notes: [...notes.filter(n => n.content !== SKIP), ...(i.skip ? [{ content: SKIP }] : [])], sets: [...warm, ...blank(i).sets] }
-  })
-  // An exercise that is new in her plan is added. One that she took out of the routine herself stays out.
-  for (const i of left.values()) if (i.gone) continue; else if (i.add) exercises.push(blank(i)); else missing.push(i.id)
-  return { exercises, missing }
-}
-const copy = s => ({ type: s.type, weight_kg: s.weight_kg ?? null, reps: s.reps ?? null, distance_meters: s.distance_meters ?? null, duration_seconds: s.duration_seconds ?? null, custom_metric: s.custom_metric ?? null, ...(s.rep_range && { rep_range: s.rep_range }) })
-const seen = r => r.exercises.map(e => ({ id: e.exercise_template_id, title: e.title, kg: e.sets.filter(s => s.type !== 'warmup').map(s => s.weight_kg ?? 0) }))
 const NOTE = 'My arm the next day:', PLAIN = { row: 'row', press: 'chest press', raise: 'front raise', curl: 'curl', push: 'triceps extension' }
+export { merge }
 export function readNote(w) {
   if (w.title !== TITLE) return null; const m = String(w.description || '').match(/^My arm the next day: (same as usual|worse)(?: \(([^)]*)\))?\.$/m)
   return m && { answer: m[1] === 'worse' ? 'worse' : 'calm', suspects: (m[2] || '').split(', ').map(n => Object.keys(PLAIN).find(k => PLAIN[k] === n)).filter(Boolean) }
@@ -85,15 +70,16 @@ const routes = {
   },
   // Finds the routine again on another phone or computer.
   'GET /api/routine': async ctx => {
-    for (let p = 1, n = 1; p <= n && p <= 10; p++) { let j; try { j = await call(ctx, 'GET', `/v1/routines?page=${p}&pageSize=10`) } catch (e) { if (e.status === 404) break; throw e } n = j.page_count || 1; const r = (j.routines || []).find(r => r.title === TITLE); if (r) return { routine: r.id, now: seen(r) } }
+    for (let p = 1, n = 1; p <= n && p <= 10; p++) { let j; try { j = await call(ctx, 'GET', `/v1/routines?page=${p}&pageSize=10`) } catch (e) { if (e.status === 404) break; throw e } n = j.page_count || 1; const r = (j.routines || []).find(r => r.title === TITLE); if (r) return { routine: r.id, now: seen(r), limit: limitIn(r.notes) } }
     return { routine: null }
   },
   'POST /api/plan': async (ctx, u, b) => {
-    const list = items(b.items)
-    if (!b.routine) { const r = one(await call(ctx, 'POST', '/v1/routines', { routine: { title: TITLE, folder_id: null, notes: NOTES, exercises: list.filter(i => !i.gone).map(blank) } }), 'routine'), back = one(await call(ctx, 'GET', '/v1/routines/' + encodeURIComponent(r.id)), 'routine'); return { routine: r.id, now: seen(back), missing: [] } }
+    const list = items(b.items), limit = b.limit ? { w: num(b.limit.w, 0, 60), unit: b.limit.unit === 'kg' ? 'kg' : 'lb' } : null
+    if (limit && list.some(i => i.kg !== null && !i.skip && i.kg > limit.w * (limit.unit === 'kg' ? 1 : 0.45359237) + 0.01)) throw new Fail(400, 'over-limit', "One of the weights is above the therapist's limit. Nothing was changed.")
+    if (!b.routine) { const r = one(await call(ctx, 'POST', '/v1/routines', { routine: { title: TITLE, folder_id: null, notes: notes(limit), exercises: list.filter(i => !i.gone).map(blank) } }), 'routine'), back = one(await call(ctx, 'GET', '/v1/routines/' + encodeURIComponent(r.id)), 'routine'); return { routine: r.id, now: seen(back), missing: [] } }
     if (!/^[\w-]{8,60}$/.test(b.routine)) throw new Fail(400, 'bad-input', 'The routine is not known.')
     const path = '/v1/routines/' + b.routine, old = one(await call(ctx, 'GET', path), 'routine'), m = merge(old, list)
-    await call(ctx, 'PUT', path, { routine: { title: old.title, notes: NOTES, exercises: m.exercises } })
+    await call(ctx, 'PUT', path, { routine: { title: old.title, notes: notes(limit), exercises: m.exercises } })
     const back = one(await call(ctx, 'GET', path), 'routine')
     const wrong = list.filter(i => !i.gone && !m.missing.includes(i.id) && !seen(back).some(e => e.id === i.id && e.kg.length && e.kg.every(k => Math.abs(k - (i.skip ? 0 : i.kg)) < 0.01)))
     if (wrong.length) throw new Fail(502, 'not-saved', 'Hevy did not keep the new weights. Please try again.')
@@ -160,8 +146,9 @@ export async function handle(req, res) {
     // A form on another website can't send this header, so it can't change anything in Hevy.
     if (req.method !== 'GET' && req.headers['x-armwise'] !== '1') return json(403, { code: 'forbidden', error: 'This request did not come from Armwise.' })
     const s = jar.aw && open(jar.aw); if (!s) return u.pathname === '/api/me' ? json(200, { connected: false }) : json(401, { code: 'signed-out', error: 'Please connect Hevy first.' })
-    const ctx = { s, changed: false }; let out, err
+    const ctx = { s, changed: false, calls: [] }; let out, err
     try { out = await route(ctx, u, req.method === 'GET' ? null : await body(req)) } catch (e) { err = e }
+    if (ctx.calls.length) headers['X-Hevy-Calls'] = JSON.stringify(ctx.calls.slice(0, 40))
     if (ctx.changed) set.push(cookie(req, 'aw', seal(ctx.s), HALF_YEAR)) // also after an error, because each refresh token works once
     if (err) throw err
     json(200, out)

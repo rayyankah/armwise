@@ -1,0 +1,22 @@
+[
+{"id": 41, "rule": "up", "unit": "lb", "weights": {"all": 2.5}, "since": 0, "workouts": [[1, {}], [5, {}]], "ask": 8, "arm": "same", "right": {"all": "up"}},
+{"id": 42, "rule": "up", "unit": "lb", "weights": {"all": 7.5}, "since": 0, "workouts": [[2, {}], [5, {}], [9, {}]], "ask": 10, "arm": "same", "right": {"all": "up"}},
+{"id": 43, "rule": "up", "unit": "lb", "weights": {"row": 4, "press": 3.5, "raise": 1, "curl": 2, "push": 1.5}, "since": 0, "workouts": [[1, {}], [4, {"press": {"reps": 6}}]], "ask": 8, "arm": "same", "right": {"all": "up", "press": "same"}},
+{"id": 44, "rule": "up", "unit": "kg", "weights": {"all": 1.75}, "since": 0, "workouts": [[3, {}], [6, {}]], "ask": 8, "arm": "same", "right": {"all": "up"}},
+{"id": 45, "rule": "up", "unit": "lb", "weights": {"all": 5}, "since": 0, "workouts": [[2, {}], [6, {"row": null, "push": null}]], "ask": 9, "arm": "same", "right": {"all": "up", "row": "same", "push": "same"}},
+{"id": 46, "rule": "not yet", "unit": "lb", "weights": {"all": 1.5}, "since": 0, "workouts": [[2, {}], [5, {}]], "ask": 6, "arm": "same", "right": {"all": "same"}},
+{"id": 47, "rule": "not yet", "unit": "lb", "weights": {"all": 8}, "since": 0, "workouts": [[3, {}]], "ask": 7, "arm": "same", "right": {"all": "same"}},
+{"id": 48, "rule": "not yet", "unit": "lb", "weights": {"all": 3}, "since": 0, "workouts": [[1, {"all": {"reps": 5}}], [4, {}]], "ask": 9, "arm": "same", "right": {"all": "same"}},
+{"id": 49, "rule": "not yet", "unit": "lb", "weights": {"all": 2.5}, "since": 8, "workouts": [[1, {"all": {"weight": 2}}], [4, {"all": {"weight": 2}}], [9, {}]], "ask": 15, "arm": "same", "right": {"all": "same"}},
+{"id": 50, "rule": "not yet", "unit": "lb", "weights": {"all": 5.5}, "since": 0, "workouts": [[1, {}], [4, {"all": {"sets": 1}}]], "ask": 8, "arm": "same", "right": {"all": "same"}},
+{"id": 51, "rule": "not yet", "unit": "kg", "weights": {"all": 1}, "since": 0, "workouts": [[1, {}], [3, {}]], "ask": 4, "arm": "same", "right": {"all": "same"}},
+{"id": 52, "rule": "not yet", "unit": "lb", "weights": {"all": 4}, "since": 0, "workouts": [[2, {"all": {"reps": 9}}], [6, {"all": {"reps": 8}}]], "ask": 10, "arm": "same", "right": {"all": "same"}},
+{"id": 53, "rule": "not yet", "unit": "lb", "weights": {"all": 9}, "since": 0, "workouts": [[4, {}]], "ask": 10, "arm": "same", "right": {"all": "same"}},
+{"id": 54, "rule": "worse", "unit": "lb", "weights": {"all": 6}, "since": 0, "workouts": [[2, {}]], "ask": 3, "arm": "worse", "blames": ["press"], "right": {"all": "same", "press": "down"}},
+{"id": 55, "rule": "worse", "unit": "lb", "weights": {"all": 1.5}, "since": 0, "workouts": [[1, {}], [4, {}], [7, {}]], "ask": 8, "arm": "worse", "blames": ["raise", "curl"], "right": {"all": "same", "raise": "down", "curl": "down"}},
+{"id": 56, "rule": "worse", "unit": "lb", "weights": {"row": 3, "press": 0, "raise": 0, "curl": 1.5, "push": 1}, "since": 0, "workouts": [[1, {}]], "ask": 2, "arm": "worse", "blames": ["press"], "right": {"all": "same", "press": "down"}},
+{"id": 57, "rule": "call", "unit": "lb", "weights": {"all": 5}, "since": 0, "workouts": [[3, {}], [6, {}], [10, {}]], "ask": 11, "arm": "worse", "blames": ["row"], "worseSince": 4, "right": {"all": "same", "row": "down"}, "call": true},
+{"id": 58, "rule": "call", "unit": "lb", "weights": {"all": 2}, "since": 0, "workouts": [[2, {}], [6, {}]], "ask": 8, "arm": "worse", "blames": ["raise"], "worseSince": 3, "right": {"all": "same", "raise": "down"}, "call": false},
+{"id": 59, "rule": "break", "unit": "lb", "weights": {"all": 5}, "since": 0, "workouts": [[1, {}], [4, {}]], "ask": 16, "arm": "same", "right": {"all": "down"}},
+{"id": 60, "rule": "break", "unit": "lb", "weights": {"all": 2}, "since": 0, "workouts": [[3, {}], [6, {}]], "ask": 13, "arm": "same", "right": {"all": "up"}}
+]

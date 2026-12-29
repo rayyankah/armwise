@@ -1,0 +1,34 @@
+{
+ "up": {
+  "says": "A weight goes up by the smallest step after two sessions with ten repetitions in every set, if the symptoms have not changed by the next week.",
+  "source": [
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/",
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC5738921/"
+  ]
+ },
+ "not yet": {
+  "says": "Without two such sessions, or before the week is over, the weight stays.",
+  "source": [
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/",
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC5738921/"
+  ]
+ },
+ "worse": {
+  "says": "If symptoms get worse, the exercise that may have caused it is left out or done with a lighter weight. No weight goes up.",
+  "source": [
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/"
+  ]
+ },
+ "call": {
+  "says": "A change in symptoms that lasts a week or longer is seen by a lymphedema specialist.",
+  "source": [
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/"
+  ]
+ },
+ "break": {
+  "says": "After two or more missed sessions the trainer goes back to a lighter weight. The paper does not say how much lighter.",
+  "source": [
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC2730488/"
+  ]
+ }
+}

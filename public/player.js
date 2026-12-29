@@ -4,7 +4,7 @@ import { art, equals, hold } from './things.js'
 import { speak, stop, wake, sound, setSound } from './voice.js'
 
 const REST = 60, LEAD = 3000, REPS = 10, WARM = 600, HOLD = 30, mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`
-const DOT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/></svg>'
+const SHOE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2.6 16.6V6.9c2.3 1.4 4.6 1 6-.9l4.6 4.9c1.3 1.3 3.2 1.6 5 2.1 2.2.6 3.4 1.6 3.4 3.6zM2.6 18.2h19v1.1a1.2 1.2 0 0 1-1.2 1.2H3.8a1.2 1.2 0 0 1-1.2-1.2z"/></svg>'
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
 /* list: [{ key, name, w, sets, leg }], step: how much lighter "Too heavy" makes a weight, warm: start with the warm-up, who: 'Ruth' or '', say: weight => text, end: result => void, leave: () => void, saved: an unfinished workout */
@@ -62,7 +62,7 @@ export function play({ list, unit, step: less, who, say, end, leave, saved, keep
   function go() {
     phase = 'go'; clock = -LEAD; count = 0; spoken = 0; paused = false; const e = now(); speak('ready')
     if (!$('.figure')) $('.show').innerHTML = drawn(e)
-    tell(`<h2>${esc(e.name)}</h2><p class="soft">Set ${g.set + 1} of ${e.sets}${e.leg ? '' : `, ${say(e.w)}`}</p><p class="count" data-n aria-label="Repetitions"><span>Ready</span></p><p class="tens">${Array.from({ length: REPS }, () => `<i>${e.leg ? DOT : art(match(e.w).id || 'apple')}</i>`).join('')}</p>`)
+    tell(`<h2>${esc(e.name)}</h2><p class="soft">Set ${g.set + 1} of ${e.sets}${e.leg ? '' : `, ${say(e.w)}`}</p><p class="count" data-n aria-label="Repetitions"><span>Ready</span></p><p class="tens">${Array.from({ length: REPS }, () => `<i>${e.leg ? SHOE : art(match(e.w).id || 'apple')}</i>`).join('')}</p>`)
     going()
   }
   // While she lifts there are only the buttons that she may need at once. Finishing early is behind the pause.
@@ -117,19 +117,29 @@ export function play({ list, unit, step: less, who, say, end, leave, saved, keep
     speak('done'); const r = equals(all, unit), leg = all.filter(x => x.w === null).reduce((n, x) => n + x.reps, 0), n = r.times || leg
     box.classList.add('ended'); box.style.setProperty('--level', 1)
     $('.where').textContent = ''; $('[data-p=leave]').remove(); $('[data-p=sound]').remove()
-    $('.stage').innerHTML = `<div class="sum">${r.times ? `<p>${who ? `${esc(who)} lifted` : 'You lifted'}${r.name ? ' the weight of' : ' both arms'}</p>${r.name ? `<h2 tabindex="-1">${r.name}</h2>` : ''}<p class="times"><b data-times>0</b> times</p>${leg ? `<p>and did ${leg} repetitions for ${who ? 'her' : 'your'} legs.</p>` : ''}` : `<p>${who ? `${esc(who)}'s` : 'Your'} legs did</p><p class="times"><b data-times>0</b> repetitions</p>`}</div><div class="wall" aria-hidden="true">${Array.from({ length: n }, () => `<i>${r.times ? art(r.id || 'apple') : DOT}</i>`).join('')}</div>`
+    $('.stage').innerHTML = `<div class="sum"><h2 tabindex="-1">${r.times ? `${who ? esc(who) : 'You'} lifted ${r.name ? `the weight of ${r.name}` : 'both arms'} <b data-times>${n}</b> times.` : `${who ? `${esc(who)}'s` : 'Your'} legs did <b data-times>${n}</b> repetitions.`}</h2>${r.times && leg ? `<p>${who ? 'Her' : 'Your'} legs did ${leg} repetitions.</p>` : ''}</div><div class="wall" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i>${r.times ? art(r.id || 'apple') : SHOE}</i>`).join('')}</div>`; pile(n)
     buttons('<button class="main" data-p="close">Done</button>')
-    const icons = [...box.querySelectorAll('.wall i')], still = matchMedia('(prefers-reduced-motion:reduce)').matches, t0 = performance.now(), long = still ? 1 : 2200
+    const icons = [...box.querySelectorAll('.wall i')], still = matchMedia('(prefers-reduced-motion:reduce)').matches, t0 = performance.now(), long = still ? 1 : 2600; addEventListener('resize', piled = () => pile(n))
     const run = t => { const k = Math.min(1, (t - t0) / long), m = Math.round(n * (1 - (1 - k) ** 2)); $('[data-times]').textContent = m; for (let i = 0; i < m; i++) icons[i].classList.add('on'); if (k < 1 && box.isConnected) requestAnimationFrame(run); else focus('[data-p=close]') }
     requestAnimationFrame(run); keep?.(null)
     end({ start: g.start, end: new Date().toISOString(), done: g.done, hurt: g.hurt, lighter: g.lighter, legs: leg, equal: r })
+  }
+  // The pile gets the room under the sentence. Its pieces are as large as that room allows.
+  let piled = null
+  function pile(n) {
+    const W = box.clientWidth, H = box.clientHeight, s = $('.sum').getBoundingClientRect(), b = $('.pbar').getBoundingClientRect(), low = b.top > H / 2, room = Math.max(60, H - s.bottom - 26 - (low ? H - b.top + 8 : 0)), side = 12
+    let c = 1; while (c < n && ((n / c + 1.6) * .84 + .2) * (W - side * 2) / c > room) c++
+    // Every piece falls into the lower one of two columns, so the pile gets an uneven top.
+    const size = Math.min((W - side * 2) / c, 130), w = $('.wall'), tall = Array(c).fill(0); w.style.setProperty('--size', size + 'px'); w.style.bottom = low ? H - b.top + 6 + 'px' : 0; w.style.top = s.bottom + 4 + 'px'
+    let seed = 7; const any = () => (seed = seed * 16807 % 2147483647) / 2147483647
+    for (const i of w.children) { const p = Math.floor(any() * c), q = Math.floor(any() * c), k = tall[p] <= tall[q] ? p : q, low = Math.min(...tall), at = tall[k] - low > 1 ? tall.indexOf(low) : k; i.style.cssText = `--x:${at - c / 2};--y:${tall[at]++};--r:${(any() * 16 - 8).toFixed(1)}deg` }
   }
   // Only in the example: the rest of the workout is taken as done.
   function skip() { for (let i = 0; i < list.length; i++) { const e = list[i]; g.done[e.key] = Array.from({ length: e.sets }, () => ({ w: e.leg ? null : e.w, reps: REPS })) } g.i = list.length; finish() }
   // The phone's back button leaves the workout, and what was done is kept.
   const gone = () => close(phase === 'end' ? null : () => leave([]))
   history.pushState({ player: true }, ''); addEventListener('popstate', gone)
-  function close(then) { removeEventListener('popstate', gone); if (history.state?.player) history.replaceState(null, ''); cancelAnimationFrame(raf); stop(); lock?.release?.().catch(() => {}); removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', hide); under.forEach(e => { e.inert = false }); document.body.classList.remove('locked'); closed?.(); box.classList.add('gone'); setTimeout(() => box.remove(), 260); back?.isConnected && back.focus({ preventScroll: true }); then?.() }
+  function close(then) { removeEventListener('popstate', gone); if (piled) removeEventListener('resize', piled); if (history.state?.player) history.replaceState(null, ''); cancelAnimationFrame(raf); stop(); lock?.release?.().catch(() => {}); removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', hide); under.forEach(e => { e.inert = false }); document.body.classList.remove('locked'); closed?.(); box.classList.add('gone'); setTimeout(() => box.remove(), 260); back?.isConnected && back.focus({ preventScroll: true }); then?.() }
   const focus = q => $(q)?.focus({ preventScroll: true })
 
   function step(dt) {
@@ -151,8 +161,8 @@ export function play({ list, unit, step: less, who, say, end, leave, saved, keep
   function draw() {
     const svg = $('.figure'); if (!svg || phase === 'end') return; if (phase === 'warm') return bodyPose(svg, 'walk', clock / 1300 % 1); if (phase === 'cool') return bodyPose(svg, STRETCHES[turn].key, (1 - Math.cos(clock / 1100)) / 2)
     const e = now(), key = e?.key; if (!key) return
-    if (e.leg) return bodyPose(svg, key, phase === 'rest' || clock < 0 ? 0 : (e.low ? dip : lift)(clock), Math.floor(Math.max(0, clock) / REP))
-    pose(svg, key, phase === 'go' ? (clock < 0 ? 0 : lift(clock)) : phase === 'rest' ? 0 : lift(clock))
+    if (e.leg) return bodyPose(svg, key, asking || phase === 'rest' || clock < 0 ? 0 : (e.low ? dip : lift)(clock), Math.floor(Math.max(0, clock) / REP))
+    pose(svg, key, asking ? 0 : phase === 'go' ? (clock < 0 ? 0 : lift(clock)) : phase === 'rest' ? 0 : lift(clock))
   }
   const loop = t => { const dt = prev ? Math.min(250, t - prev) : 0; prev = t; step(dt); draw(); if (phase !== 'end') raf = requestAnimationFrame(loop) }
   // A hidden page gets no frames. A set waits for her, and a rest goes on.

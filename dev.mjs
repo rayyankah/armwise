@@ -8,6 +8,6 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 http.createServer((q, a) => {
   const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); for (const [k, v] of Object.entries(head)) a.setHeader(k, v)
   if (p.startsWith('/api/') || p === '/oauth/callback') return handle(q, a)
-  const f = path.join(pub, p === '/' ? 'index.html' : p); if (!f.startsWith(pub) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { a.writeHead(404, { 'Content-Type': 'text/plain' }); return a.end('There is nothing here.') }
+  const f = path.join(pub, p === '/' ? 'index.html' : ['/judges', '/limit'].includes(p) ? p + '.html' : p); if (!f.startsWith(pub) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { a.writeHead(404, { 'Content-Type': 'text/plain' }); return a.end('There is nothing here.') }
   a.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); fs.createReadStream(f).pipe(a)
 }).listen(PORT, 'localhost', () => console.log(`Armwise runs on http://localhost:${PORT}`))

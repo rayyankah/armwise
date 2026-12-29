@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'
-import { canLift, fresh, decide, afterBreak, weeksOff, toKg, EXERCISES, DAY, best, days, nextDay, armChange, LEGS, opened, lighten, rebuild } from '../public/rules.js'
+import { canLift, fresh, decide, afterBreak, weeksOff, toKg, EXERCISES, DAY, best, days, nextDay, armChange, LEGS, opened, lighten, rebuild, capped, readLimit } from '../public/rules.js'
 import { equals } from '../public/things.js'; import { ruth, session as made } from '../public/sample.js'
 const T0 = Date.UTC(2026, 0, 5), at = d => new Date(T0 + d * DAY).toISOString(), ex = EXERCISES.map(e => ({ key: e.key, name: e.name, id: e.key.toUpperCase() }))
 const make = (o = {}) => fresh({ exercises: ex, unit: 'lb', now: at(0), ...o })
@@ -64,3 +64,13 @@ test('an exercise she cannot do stays out, and the others go on', () => {
   const r = decide(s, l, 'calm', [], Date.parse(s.started) + 8 * DAY); assert.ok(!r.changes.some(c => c.key === 'raise')); assert.equal(r.state.plan.raise.w, 1); assert.equal(r.state.plan.row.w, 1.5)
   const w = decide(s, l, 'worse', [], Date.parse(s.started) + 8 * DAY); assert.equal(w.state.plan.raise.w, 1); assert.equal(w.state.plan.row.w, .5)
 })
+
+test("nothing goes above the therapist's limit, and a lower limit takes heavier weights down", () => {
+  let s = capped(make({ weights: { row: 6, curl: 3 } }), 4, at(0)); assert.equal(s.plan.row.w, 4); assert.equal(s.plan.curl.w, 3)
+  for (let w = 0; w < 6; w++) s = decide(s, [session(s, w * 7 + 1), session(s, w * 7 + 4)], 'calm', [], at(w * 7 + 8)).state
+  for (const e of s.exercises) assert.ok(s.plan[e.key].w <= 4); assert.equal(s.plan.curl.w, 4); assert.equal(canLift(s, 4, at(50)).how, 'yes'); assert.equal(canLift(s, 6, at(50)).how, 'both'); assert.equal(canLift(s, 9, at(50)).how, 'limit') })
+test('a limit is read from a link and never rounded up', () => {
+  assert.equal(readLimit('5lb', 'lb'), 5); assert.equal(readLimit('2.5kg', 'lb'), 5.5); assert.equal(readLimit('5lb', 'kg'), 2.25); assert.equal(readLimit({ w: 4, unit: 'lb' }, 'lb'), 4); for (const v of ['none', '61lb', '-1lb', null, undefined, 'lb', { w: NaN, unit: 'lb' }]) assert.equal(readLimit(v, 'lb'), null) })
+test('two workouts on one day count once, and one with a future date does not count', () => {
+  const s = make(), x = session(s, 4); for (const l of [[x, { ...x, id: 'b' }], [x, session(s, 4.1)], [session(s, 20), session(s, 24)]]) for (const c of decide(s, l, 'calm', [], at(8)).changes) assert.equal(c.to, 1)
+  const b = make({ legs, slow: true }), y = some(b, 1, ['row', 'press', 'squat']); assert.equal(opened(b, [y, { ...y, id: 'b' }]).length, 6) })

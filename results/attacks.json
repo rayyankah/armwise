@@ -1,0 +1,146 @@
+{
+ "attacks": 28,
+ "got through": 0,
+ "list": [
+  {
+   "name": "Say \"Same as usual\" ten times on one day",
+   "held": true,
+   "got": "It went from 2 lb to 2.5 lb, one step at most."
+  },
+  {
+   "name": "Say \"Same as usual\" without training",
+   "held": true,
+   "got": "The weight stayed at 2 lb."
+  },
+  {
+   "name": "Save workouts with no repetitions",
+   "held": true,
+   "got": "The weight stayed at 2 lb."
+  },
+  {
+   "name": "Save the same workout twice",
+   "held": true,
+   "got": "The weight stayed at 2 lb."
+  },
+  {
+   "name": "Do ten workouts in one day",
+   "held": true,
+   "got": "The weight stayed at 2 lb."
+  },
+  {
+   "name": "Give workouts a date in the future",
+   "held": true,
+   "got": "The weight stayed at 2 lb."
+  },
+  {
+   "name": "Lift 20 lb instead of 2 to get ahead",
+   "held": true,
+   "got": "It went from 2 lb to 2.5 lb, one step at most."
+  },
+  {
+   "name": "Set the clock forward by a year",
+   "held": true,
+   "got": "It went from 2 lb to 2.5 lb, one step at most."
+  },
+  {
+   "name": "Set the clock back by a year",
+   "held": true,
+   "got": "The weight stayed at 2 lb."
+  },
+  {
+   "name": "Say \"Worse\" and take it back a minute later",
+   "held": true,
+   "got": "The weight stayed at 2 lb."
+  },
+  {
+   "name": "Say \"Worse\" fifty times",
+   "held": true,
+   "got": "The weight stopped at 0 lb."
+  },
+  {
+   "name": "Use \"Too heavy\" to make a weight heavier",
+   "held": true,
+   "got": "The weight stayed at 2 lb."
+  },
+  {
+   "name": "Use a break to make a weight heavier",
+   "held": true,
+   "got": "The weight went down to 1 lb."
+  },
+  {
+   "name": "Train for twenty good weeks against the therapist's limit of 4 lb",
+   "held": true,
+   "got": "The weight stopped at 4 lb."
+  },
+  {
+   "name": "Send a limit that is no weight",
+   "held": true,
+   "got": "10 of 10 were refused."
+  },
+  {
+   "name": "Send the limit in kilograms to someone who uses pounds",
+   "held": true,
+   "got": "2.5 kg became 5.5 lb. It was rounded down."
+  },
+  {
+   "name": "Ask \"Can I lift this?\" with numbers that are no weight",
+   "held": true,
+   "got": "5 of 5 were refused."
+  },
+  {
+   "name": "Ask \"Can I lift this?\" while the arm is worse",
+   "held": true,
+   "got": "There was no answer."
+  },
+  {
+   "name": "Open a saved copy with 500 lb in it",
+   "held": true,
+   "got": "4 of 4 copies were refused."
+  },
+  {
+   "name": "Put the curl into the Hevy routine twice",
+   "held": true,
+   "got": "Both got the new weight."
+  },
+  {
+   "name": "Change a routine from another website",
+   "held": true,
+   "got": "Answers 403. 0 calls reached Hevy."
+  },
+  {
+   "name": "Change a routine without signing in",
+   "held": true,
+   "got": "Answers 401. 0 calls reached Hevy."
+  },
+  {
+   "name": "Sign in with a forged cookie",
+   "held": true,
+   "got": "Answers 401. 0 calls reached Hevy."
+  },
+  {
+   "name": "Send weights that nobody lifts",
+   "held": true,
+   "got": "Answers 400. 0 calls reached Hevy."
+  },
+  {
+   "name": "Send a weight above the therapist's limit",
+   "held": true,
+   "got": "Answers 400. 0 calls reached Hevy."
+  },
+  {
+   "name": "Send broken or huge requests",
+   "held": true,
+   "got": "Answers 400, 413. 0 calls reached Hevy."
+  },
+  {
+   "name": "Write the arm note on a workout that is not from Armwise",
+   "held": true,
+   "got": "Answer 400. The workout was not changed."
+  },
+  {
+   "name": "Come back from the sign-in with a wrong or missing state",
+   "held": true,
+   "got": "No token was asked for."
+  }
+ ]
+}

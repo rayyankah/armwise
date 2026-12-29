@@ -6,7 +6,7 @@ const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColo
 
 export const THINGS = [
   { id: 'apple', rare: true, name: 'a large apple', w: { lb: 0.5, kg: 0.25 }, art: full('M12 8.2c-2-1.7-7-1.3-7 4.3 0 4.2 2.7 8.5 5 8.5.8 0 1.3-.4 2-.4s1.2.4 2 .4c2.3 0 5-4.3 5-8.5 0-5.6-5-6-7-4.3z') + line('M12 7.5c0-2 .8-3.5 2.6-4.3') },
-  { id: 'soup', name: 'a tin of soup', w: { lb: 1, kg: 0.5 }, art: full('M6.5 5.5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z') + line('M5.5 3.4h13M5.5 21.6h13') },
+  { id: 'soup', name: 'a tin of soup', w: { lb: 1, kg: 0.5 }, art: '<path fill="currentColor" fill-rule="evenodd" d="M6 2.6h12a1.3 1.3 0 0 1 1.3 1.3v16.2a1.3 1.3 0 0 1-1.3 1.3H6a1.3 1.3 0 0 1-1.3-1.3V3.9A1.3 1.3 0 0 1 6 2.6zM4.7 5.2v1.2h14.6V5.2zM4.7 17.6v1.2h14.6v-1.2zM12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z"/>' },
   { id: 'mug', name: 'a full mug', w: { lb: 1.5, kg: 0.75 }, art: full('M4 6h12.5v11a3.5 3.5 0 0 1-3.5 3.5H7.5A3.5 3.5 0 0 1 4 17z') + line('M16.8 9h1.7a2.5 2.5 0 0 1 2.5 2.5v1.5a2.5 2.5 0 0 1-2.5 2.5h-1.7') },
   { id: 'water', rare: true, name: 'a litre of water', w: { lb: 2.2, kg: 1 }, art: full('M9.5 5.8h5c0 2.2 2.5 3 2.5 5.7v9a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20.5v-9c0-2.7 2.5-3.5 2.5-5.7z') + full('M9.3 2h5.4v2.6H9.3z') },
   { id: 'pan', name: 'a small saucepan', w: { lb: 3, kg: 1.5 }, art: full('M2 9h13.5v7.5a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z') + line('M16.2 11h6.3') + line('M3.2 6.2h11') },

@@ -5,8 +5,8 @@ test('the weight stays inside the picture in every exercise', () => {
     const [x, y, w, h] = figure(key).match(/viewBox="([^"]+)"/)[1].split(' ').map(Number)
     for (let k = 0; k <= 1.001; k += .05) {
       const seen = {}, part = q => ({ setAttribute: (n, v) => { seen[q + n] = v } }); pose({ querySelector: part }, key, k)
-      for (const [n, v] of Object.entries(seen)) { if (!/c[xy]$/.test(n)) continue; const c = +v, side = n.endsWith('cx') ? [x, w] : [y, h]; assert.ok(c - 17 >= side[0] && c + 17 <= side[0] + side[1], `${key} at ${k.toFixed(2)}: ${n} ${v}`) }
-      assert.ok(Object.keys(seen).some(n => n.endsWith('cy')))
+      const at = Object.values(seen).filter(v => v.startsWith('translate')).map(v => v.match(/-?[\d.]+/g).map(Number)); assert.equal(at.length, 2)
+      for (const [a, b] of at) assert.ok(a - 23 >= x && a + 23 <= x + w && b - 23 >= y && b + 23 <= y + h, `${key} at ${k.toFixed(2)}: ${a} ${b}`)
     }
   }
 })

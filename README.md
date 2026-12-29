@@ -4,6 +4,8 @@ Armwise is a strength workout for people who have had breast cancer and whose ar
 
 Try it without an account: https://armwise-app.vercel.app
 
+For judges, there is [a page with five ready situations and the test results](https://armwise-app.vercel.app/judges).
+
 ![The end of a workout in Armwise: Ruth lifted the weight of a full kettle 150 times](docs/end.png)
 
 ## Why
@@ -22,7 +24,7 @@ In [a 2026 study of another arm app](https://pmc.ncbi.nlm.nih.gov/articles/PMC13
 4. **See what you did.** The workout ends with a sum, such as "You lifted the weight of a full kettle 150 times". It is saved in Hevy as a private workout.
 5. **Answer one question.** The next day, Armwise asks how the arm has been. If it is the same as usual and the rule allows it, the routine in Hevy gets half a pound heavier. You can undo it.
 6. **Go lighter when the arm is worse.** You pick the exercises that may have caused it, and those go back to the last weight that was fine.
-7. **Show your therapist.** The progress page has every weight, every bad day and both arm sizes, and it prints on one page.
+7. **Bring in your therapist.** The progress page has every weight, every bad day and both arm sizes, and it prints on one page. The therapist can also [set a limit](https://armwise-app.vercel.app/limit) on their own phone. You scan the code, and no weight goes above it.
 
 ## Everyday weights
 
@@ -41,10 +43,28 @@ When you have lifted the real thing at home, you mark it, and Armwise shows how 
 | A beginner | At most three new exercises in each workout | [Home programme of the second trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC5817634/) |
 | Still worse after a week | "Call your lymphedema therapist" | PAL protocol |
 | Fever, or hot red skin | Everything stops, and it says to call a doctor that day | [NHS](https://www.nhs.uk/conditions/lymphoedema/) |
-| A missed week | One step less for each week, if you agree | My own choice, because the papers don't say |
+| A missed week, which is two workouts | One step less for each week, if you agree | PAL protocol says to go lighter after two missed sessions. How much is my own choice |
+| Your therapist sets a limit | No weight goes above it | My own addition |
 | "Can I lift this?" | Yes only up to a weight that the arm was fine with in a workout | My own comparison. The trial did not test it |
 
-`npm run prove` puts 5,000 simulated half years through the rule. In the saved run it made 779,159 decisions and broke none of its 13 promises ([results/rules.json](results/rules.json)).
+## The results
+
+The first table has 60 cases with a known answer, which I wrote from the rule in the trial's papers. The two other lines are simple rules that a person could follow without an app. I wrote the cases after the first version of Armwise. Twenty of them stayed sealed and were run only once, at the end.
+
+<!-- results -->
+| | Right answers | Changed something when nothing may change |
+|---|---|---|
+| Armwise | 60 of 60 | 0 of 23 |
+| Half a pound more every week | 21 of 60 | 16 of 23 |
+| The best rule that fits on a note | 36 of 60 | 16 of 23 |
+
+| Check | Result | Command |
+|---|---|---|
+| Attacks on the rule and the server | 0 of 28 got through | `npm run attack` |
+| 5,000 simulated half years with 780,078 decisions | 0 of 16 promises broken | `npm run prove` |
+<!-- end -->
+
+The saved files are in [results](results), and [CLAIMS.md](CLAIMS.md) has the proof for each thing that Armwise says.
 
 ## Run it
 
@@ -52,8 +72,12 @@ You need Node 20 or newer. There is nothing to install.
 
 ```
 npm start          then open http://localhost:3000
-npm test           47 tests for the rule and the server
-npm run prove      the 5,000 half years, about a minute
+npm test           the rule, the server and the drawings
+npm run cases      the 40 open cases. Add "-- sealed" for all 60
+npm run attack     every attack on the rule and the server
+npm run prove      the simulated half years, about a minute
+npm run browser    the whole app in Chrome, on a laptop and a phone
+npm run results    puts the saved numbers into this file
 ```
 
 The example with Ruth, who is fictional, works without any keys. To connect a real account, copy `.env.example` to `.env` and fill in the keys of your own Hevy app.
@@ -65,6 +89,7 @@ To put it online, import the repository into Vercel, set the same three values t
 - `public/rules.js` makes every decision. It uses no network and no page, so it can be tested alone.
 - `public/player.js` leads the workout, `public/figure.js` draws the person, and `public/voice.js` counts aloud. `public/moment.js` plays the way to a thing that she can lift again.
 - `public/app.js` draws the other pages. There is no framework.
+- `public/routine.js` changes the Hevy routine. The server and the judges' page use the same code.
 - `server/hevy.mjs` talks to Hevy. There is no database. The tokens are in an encrypted cookie, and the answers about the arm stay in the browser.
 - Hevy replaces a whole routine when it is changed, so the server reads it first, copies back everything the person added, and changes only the weights. Then it reads the routine again to check that Hevy kept them.
 
@@ -77,4 +102,4 @@ To put it online, import the repository into Vercel, set the same three values t
 - Your answers are saved in one browser. If you agree, Armwise also writes them into your private workouts in Hevy, and a new phone finds them there.
 - It is not medical advice.
 
-Armwise works with Hevy, but Hevy didn't make it. The fonts are Archivo and Atkinson Hyperlegible, both under the SIL Open Font License. The code is under the MIT licence.
+Armwise works with Hevy, but Hevy didn't make it. The fonts are Archivo and Atkinson Hyperlegible, both under the SIL Open Font License. The QR codes come from [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase, under the MIT licence. The code is under the MIT licence.

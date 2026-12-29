@@ -6,3 +6,4 @@ tokens.json
 proof/
 .vercel/
 profile-*/
+results/ai-answers.json
