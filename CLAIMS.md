@@ -46,4 +46,4 @@ The simulated women are random numbers. They show that the program keeps to the 
 ## Not proven
 
 - No patient or lymphedema therapist has tried Armwise.
-- Half a pound is the smaller of the two steps in the protocol, and Armwise always takes it. Nobody has compared the two.
+- Half a pound is the smaller of the two steps in the protocol, and Armwise always takes it. I found no study that compares the two.
