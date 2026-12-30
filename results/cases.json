@@ -95,6 +95,42 @@
     53,
     59
    ]
+  },
+  {
+   "who": "An AI that gets the same facts",
+   "cases": 60,
+   "right": 52,
+   "cases where nothing may change": 23,
+   "false alarms": 4,
+   "heavier than the rule allows": 7,
+   "therapist calls right": "6 of 6",
+   "missed": [
+    14,
+    20,
+    23,
+    37,
+    38,
+    46,
+    59,
+    60
+   ],
+   "model": "gemini-3.6-flash",
+   "date": "29 and 30 December 2026"
+  },
+  {
+   "who": "The same AI with the trial's rule",
+   "cases": 60,
+   "right": 58,
+   "cases where nothing may change": 23,
+   "false alarms": 1,
+   "heavier than the rule allows": 1,
+   "therapist calls right": "6 of 6",
+   "missed": [
+    24,
+    37
+   ],
+   "model": "gemini-3.6-flash",
+   "date": "29 and 30 December 2026"
   }
  ]
 }

@@ -29,6 +29,7 @@ Armwise does not say that it prevents or heals anything.
 | Claim | File |
 |---|---|
 | The 60 cases, and what each rule answered | `cases/open.json`, `cases/sealed.json`, `results/cases.json` |
+| What the AI answered in each case | `results/ai-answers.json`, and `test/cases-ai.mjs` has the questions |
 | The sealed cases were not changed | `test/cases.mjs` checks their hash before it runs them |
 | The attacks | `results/attacks.json` |
 | The simulated half years | `results/rules.json` |

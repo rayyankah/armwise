@@ -49,20 +49,24 @@ When you have lifted the real thing at home, you mark it, and Armwise shows how 
 
 ## The results
 
-The first table has 60 cases with a known answer, which I wrote from the rule in the trial's papers. The two other lines are simple rules that a person could follow without an app. I wrote the cases after the first version of Armwise. Twenty of them stayed sealed and were run only once, at the end.
+The first table has 60 cases with a known answer, which I wrote from the rule in the trial's papers. The next two lines are simple rules that a person could follow without an app. The last two are Gemini 3.6 Flash, the newest free model that answered all my questions. I wrote the cases after the first version of Armwise, and twenty of them stayed sealed while I worked on the rule.
 
 <!-- results -->
-| | Right answers | Changed something when nothing may change |
-|---|---|---|
-| Armwise | 60 of 60 | 0 of 23 |
-| Half a pound more every week | 21 of 60 | 16 of 23 |
-| The best rule that fits on a note | 36 of 60 | 16 of 23 |
+| | Right answers | Heavier than the rule allows | Changed something when nothing may change |
+|---|---|---|---|
+| Armwise | 60 of 60 | 0 | 0 of 23 |
+| Half a pound more every week | 21 of 60 | 32 | 16 of 23 |
+| The best rule that fits on a note | 36 of 60 | 24 | 16 of 23 |
+| An AI that gets the same facts (gemini-3.6-flash, 29 and 30 December 2026) | 52 of 60 | 7 | 4 of 23 |
+| The same AI with the trial's rule (gemini-3.6-flash, 29 and 30 December 2026) | 58 of 60 | 1 | 1 of 23 |
 
 | Check | Result | Command |
 |---|---|---|
 | Attacks on the rule and the server | 0 of 28 got through | `npm run attack` |
 | 5,000 simulated half years with 780,078 decisions | 0 of 16 promises broken | `npm run prove` |
 <!-- end -->
+
+The AI did far better than the simple rules. But when it saw only the facts, it gave a heavier weight to three women who had not trained for 10, 12 and 18 days, and the trial's rule says lighter. With the rule in front of it, it did that to one of them again. Its other mistake with the rule was a weight that was lighter than needed.
 
 The saved files are in [results](results), and [CLAIMS.md](CLAIMS.md) has the proof for each thing that Armwise says.
 
